@@ -5,6 +5,7 @@ import { sessionLabel, type Film } from '../data/catalog'
 import { useFilmSessions } from '../data/program'
 import { dayLabel, dayNumber, formatDuration, isPast } from '../lib/format'
 import { Poster } from './Poster'
+import { Scroller } from './Scroller'
 import { RatingBadge } from './RatingBadge'
 import { Button } from './ui'
 
@@ -22,19 +23,19 @@ export function FilmMeta({ film, compact = false }: { film: Film; compact?: bool
 
 export function DayPicker({ value, onSelect, days }: { value: string; onSelect: (day: string) => void; days: string[] }) {
   return (
-    <div className="flex min-w-0 gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1.5 [scrollbar-width:thin]" role="group" aria-label="Dia da sessão">
+    <Scroller label="Dia da sessão" active={value} className="rounded-2xl border border-line bg-surface p-1.5" contentClassName="gap-1">
       {days.map((day) => (
         <button
           key={day}
           aria-pressed={day === value}
           onClick={() => onSelect(day)}
-          className="flex min-w-14 flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-2 text-xs text-muted capitalize transition hover:bg-fg/5 aria-pressed:bg-accent aria-pressed:text-ink sm:min-w-16"
+          className="flex min-w-14 flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-2 text-xs text-muted capitalize transition hover:bg-fg/5 hover:text-fg aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[0_6px_20px_-8px_rgb(255_170_60/.65)] sm:min-w-16"
         >
           {dayLabel(day)}
           <span className="text-base leading-tight font-semibold tabular-nums">{dayNumber(day)}</span>
         </button>
       ))}
-    </div>
+    </Scroller>
   )
 }
 

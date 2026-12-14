@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, ArrowUpRight, Armchair, ChevronLeft, ChevronRight, Clock3, LayoutGrid, MapPin, Play, Popcorn, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Armchair, ChevronLeft, ChevronRight, CircleCheck, Clock3, LayoutGrid, MapPin, Play, Popcorn, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { SNACKS, sessionLabel, sessionTag, type Film } from '../data/catalog'
 import type { Cinema } from '../data/cinemas'
@@ -12,6 +12,7 @@ import { useCinemaStore } from '../store/cinema'
 import { Marquee } from '../components/Marquee'
 import { DayPicker, FilmDetails } from '../components/FilmDetails'
 import { Poster } from '../components/Poster'
+import { Scroller } from '../components/Scroller'
 import { Button, ButtonLink, Section } from '../components/ui'
 
 interface Selection {
@@ -46,19 +47,29 @@ function CinemaPicker({ current }: { current: Cinema }) {
   if (AVAILABLE_CINEMAS.length < 2) return null
   return (
     <div className="mt-8">
-      <div role="group" aria-label="Cinema" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+      <Scroller
+        label="Cinema"
+        active={current.id}
+        fade={36}
+        className="-mx-5 sm:mx-0"
+        contentClassName="gap-2.5 px-5 py-1.5 sm:px-0 lg:grid lg:w-full lg:auto-cols-fr lg:grid-flow-col"
+      >
         {AVAILABLE_CINEMAS.map((c) => (
           <button
             key={c.id}
             aria-pressed={c.id === current.id}
             onClick={() => setCinema(c.id)}
-            className="group flex shrink-0 flex-col items-start rounded-2xl border border-line bg-surface px-4 py-2.5 text-left transition hover:border-fg/30 aria-pressed:border-accent/70 aria-pressed:bg-accent/10"
+            className="group relative flex w-[11.25rem] shrink-0 flex-col items-start gap-0.5 rounded-2xl border border-line bg-surface px-4 py-3 text-left transition duration-300 ease-apple hover:-translate-y-0.5 hover:border-fg/25 hover:bg-elevated aria-pressed:border-accent/70 aria-pressed:bg-[linear-gradient(150deg,rgb(255_191_105/.14),rgb(255_191_105/.04)_70%)] aria-pressed:shadow-[0_14px_36px_-20px_rgb(255_170_60/.75)] sm:w-[12.5rem] lg:w-auto"
           >
-            <span className="text-[11px] font-semibold tracking-[.12em] text-subtle uppercase group-aria-pressed:text-accent">{c.chain}</span>
-            <span className="text-sm font-medium">{c.place}</span>
+            <span className="flex w-full items-center justify-between gap-2">
+              <span className="truncate text-[10.5px] font-semibold tracking-[.14em] text-subtle uppercase transition group-hover:text-muted group-aria-pressed:text-accent">{c.chain}</span>
+              <CircleCheck size={15} aria-hidden className="shrink-0 text-accent opacity-0 transition group-aria-pressed:opacity-100" />
+            </span>
+            <span className="line-clamp-2 min-h-[2.5rem] text-sm leading-5 font-medium">{c.place}</span>
+            <span className="flex items-center gap-1 text-xs text-subtle"><MapPin size={11} className="shrink-0" />{c.city}</span>
           </button>
         ))}
-      </div>
+      </Scroller>
       <p className="mt-3 flex min-w-0 items-center gap-2 text-sm text-muted">
         <MapPin size={15} className="shrink-0 text-accent" />
         <span className="truncate">{current.name} · {current.address}</span>
@@ -186,7 +197,7 @@ function Upcoming({ films }: { films: Film[] }) {
           <button onClick={() => scroll(1)} className="grid size-10 place-items-center rounded-full border border-line hover:bg-raised" aria-label="Próximas estreias"><ChevronRight size={18} /></button>
         </div>
       </div>
-      <div ref={ref} className="flex snap-x gap-5 overflow-x-auto [scrollbar-width:none]">
+      <div ref={ref} className="no-scrollbar flex snap-x gap-5 overflow-x-auto">
         {next.map((film) => (
           <div key={film.id} className="w-40 shrink-0 snap-start sm:w-44">
             <Poster film={film} bare />

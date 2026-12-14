@@ -12,6 +12,7 @@ export const DEMO_CINEMA: Cinema = {
   name: 'Cinez',
   chain: 'Cinez',
   place: 'Sala de demonstração',
+  city: 'Hortolândia',
   address: CINEMA.address,
 }
 

@@ -2,48 +2,64 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import gsap from 'gsap'
 import { useFrame, useThree } from '@react-three/fiber'
-import { SCREEN, SEAT_BY_ID } from './layout'
+import { rowY, rowZ, useLayout, type Layout } from './layout'
 import { useScene } from './sceneStore'
 
 type V = [number, number, number]
 
-const intro = { pos: [0, 27, 25] as V, target: [0, 3, 12] as V }
+const BASE_LENGTH = 22.3
 
-function overviewShot(aspect: number) {
-  // Aumenta o ângulo de cima em retrato para manter as laterais da fila J visíveis.
+function originOf(layout: Layout) {
+  const { room, scale } = layout
+  return room.front + (room.back - room.front - BASE_LENGTH * scale) / 2
+}
+
+function introShot(layout: Layout) {
+  const s = layout.scale
+  const z0 = originOf(layout)
+  return { pos: [0, 27 * s, z0 + 26 * s] as V, target: [0, 3 * s, z0 + 13 * s] as V }
+}
+
+function overviewShot(layout: Layout, aspect: number) {
+  const s = layout.scale
+  const z0 = originOf(layout)
+  const last = layout.lines - 1
   const portrait = THREE.MathUtils.smoothstep(1.45 - aspect, 0, 0.85)
-  const pos: V = [0, 15 + 8 * portrait, 27.5 + portrait]
-  const target: V = [0, 3.8 + 1.6 * portrait, 11.8 + portrait]
+  const pos: V = [0, (15 + 8 * portrait) * s, z0 + (28.5 + portrait) * s]
+  const target: V = [0, (3.8 + 1.6 * portrait) * s, z0 + (12.8 + portrait) * s]
   const depth = new THREE.Vector3(...pos).sub(new THREE.Vector3(...target)).normalize()
-  const nearRow = depth.y * (pos[1] - 5.3) + depth.z * (pos[2] - 19.8)
-  const fitWidth = 2 * THREE.MathUtils.radToDeg(Math.atan(7.35 / (nearRow * aspect)))
+  const nearRow = depth.y * (pos[1] - (rowY(layout, last) + 1.52)) + depth.z * (pos[2] - (rowZ(layout, last) + 0.7))
+  const fitWidth = 2 * THREE.MathUtils.radToDeg(Math.atan((layout.room.halfWidth - 0.65) / (nearRow * aspect)))
   return { pos, target, fov: Math.max(47, fitWidth) }
 }
 
-const screenCenter: V = [0, SCREEN.y - 0.15, SCREEN.z]
-
-function seatShots(id: string) {
-  const s = SEAT_BY_ID.get(id)!
+function seatShots(layout: Layout, id: string) {
+  const s = layout.byId.get(id)
+  if (!s) return null
   const [x, y, z] = s.position
   return {
     close: { pos: [x * 0.94, y + 2.45, z + 1.75] as V, target: [x * 0.65, y + 1.15, z - 3.2] as V },
-    pov: { pos: [x, y + 1.22, z + 0.1] as V, target: screenCenter },
+    pov: { pos: [x, y + 1.22, z + 0.1] as V, target: [0, layout.screen.y - 0.15, layout.screen.z] as V },
   }
 }
 
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function CameraRig() {
+  const layout = useLayout()
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
-  const overview = useMemo(() => overviewShot(aspect), [aspect])
+  const intro = useMemo(() => introShot(layout), [layout])
+  const overview = useMemo(() => overviewShot(layout, aspect), [layout, aspect])
   const zoom = useScene((s) => s.zoom)
   const dom = useThree((s) => s.gl.domElement)
   const mode = useScene((s) => s.mode)
   const focusSeat = useScene((s) => s.focusSeat)
   const setMode = useScene((s) => s.setMode)
 
-  const pos = useRef(new THREE.Vector3(...intro.pos))
-  const target = useRef(new THREE.Vector3(...intro.target))
+  const pos = useRef<THREE.Vector3>(null!)
+  const target = useRef<THREE.Vector3>(null!)
+  pos.current ??= new THREE.Vector3(...intro.pos)
+  target.current ??= new THREE.Vector3(...intro.target)
   const look = useRef({ yaw: 0, pitch: 0, tYaw: 0, tPitch: 0, zoom: 1, tZoom: 1 })
   const calm = useMemo(() => reduceMotion(), [])
 
@@ -112,18 +128,23 @@ export function CameraRig() {
     } else if (mode === 'overview') {
       fly(tl, overview, 1.15)
     } else if (mode === 'focus' && focusSeat) {
-      const s = seatShots(focusSeat)
-      fly(tl, s.close, 0.95)
-      fly(tl, s.pov, 1.05)
-      tl.call(() => setMode('pov'))
+      const s = seatShots(layout, focusSeat)
+      if (!s) {
+        tl.call(() => setMode('overview'))
+      } else {
+        fly(tl, s.close, 0.95)
+        fly(tl, s.pov, 1.05)
+        tl.call(() => setMode('pov'))
+      }
     } else if ((mode === 'pov' || mode === 'show') && focusSeat) {
-      const s = seatShots(focusSeat)
-      if (p.distanceTo(new THREE.Vector3(...s.pov.pos)) > 0.05) fly(tl, s.pov, mode === 'show' ? 1.8 : 1.05)
+      const s = seatShots(layout, focusSeat)
+      if (!s) tl.call(() => setMode('overview'))
+      else if (p.distanceTo(new THREE.Vector3(...s.pov.pos)) > 0.05) fly(tl, s.pov, mode === 'show' ? 1.8 : 1.05)
     }
     return () => {
       tl.kill()
     }
-  }, [mode, focusSeat, setMode, overview, calm])
+  }, [mode, focusSeat, setMode, overview, intro, layout, calm])
 
   const dir = useRef(new THREE.Vector3())
   const tmp = useRef(new THREE.Vector3())

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { FilmeIngresso, Programacao, SessaoDetalhe } from '../../api/ingresso.ts'
+import type { FilmeIngresso, MapaAssentos, Programacao, SessaoDetalhe } from '../../api/ingresso.ts'
 import { BASE_URL } from '../lib/base'
 import { paletteFor, type Film, type Rating, type Session } from './catalog'
 import { queryClient } from './tmdb'
@@ -10,6 +10,7 @@ export interface Schedule {
 }
 
 const FIVE_MINUTES = 5 * 60 * 1000
+const LIVE_INTERVAL = 15 * 1000
 
 export const isIngressoSession = (id?: string) => !!id && /^ig-\d+$/.test(id)
 
@@ -44,6 +45,37 @@ function cachedSession(id: string) {
     const film = session && schedule?.films.find((f) => f.id === session.filmId)
     if (session && film) return { session, film }
   }
+}
+
+const seatsKey = (id?: string) => ['assentos', id] as const
+const loadSeats = (id: string) => get<MapaAssentos>(`assentos/${id.slice(3)}`)
+
+export function useIngressoSeats(id?: string, { live = true } = {}) {
+  return useQuery({
+    queryKey: seatsKey(id),
+    queryFn: () => loadSeats(id!),
+    enabled: isIngressoSession(id),
+    staleTime: live ? 0 : FIVE_MINUTES,
+    refetchInterval: live ? LIVE_INTERVAL : false,
+    refetchOnWindowFocus: live,
+    retry: 1,
+  })
+}
+
+export const fetchIngressoSeats = (id: string) =>
+  queryClient.fetchQuery({ queryKey: seatsKey(id), queryFn: () => loadSeats(id), staleTime: 0, retry: 1 })
+
+export function onSeatsUpdate(id: string, listener: (map: MapaAssentos) => void) {
+  return queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success') return
+    const [kind, key] = event.query.queryKey
+    if (kind === 'assentos' && key === id && event.query.state.data) listener(event.query.state.data as MapaAssentos)
+  })
+}
+
+export function takenSeats(map: MapaAssentos, ids: string[]) {
+  const free = new Set(map.seats.filter((s) => s.status === 'livre').map((s) => s.id))
+  return ids.filter((id) => !free.has(id))
 }
 
 export function useIngressoSession(id?: string) {

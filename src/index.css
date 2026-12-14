@@ -110,6 +110,22 @@
   color: var(--color-brass);
 }
 
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 225 189 / .22) transparent;
+}
+
+@utility fade-x {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent);
+}
+
 @utility glass {
   background: rgb(19 14 15 / .86);
   backdrop-filter: saturate(160%) blur(20px);
@@ -160,6 +176,50 @@
   mask:
     radial-gradient(circle var(--notch) at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
     radial-gradient(circle var(--notch) at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+
+@supports (appearance: base-select) {
+  .select-themed,
+  .select-themed::picker(select) {
+    appearance: base-select;
+  }
+  .select-themed {
+    display: inline-flex;
+    align-items: center;
+    padding-block: 0;
+  }
+  .select-themed::picker-icon {
+    display: none;
+  }
+  .select-themed::picker(select) {
+    margin-block: 6px;
+    padding: 4px;
+    max-height: min(60dvh, 340px);
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-elevated);
+    color: var(--color-fg);
+    box-shadow: 0 22px 60px -24px #000;
+  }
+  .select-themed option {
+    padding: 8px 12px;
+    border-radius: 10px;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+  .select-themed option::checkmark {
+    display: none;
+  }
+  .select-themed option:hover,
+  .select-themed option:focus-visible {
+    background: rgb(255 246 233 / .07);
+    color: var(--color-fg);
+  }
+  .select-themed option:checked {
+    background: rgb(255 191 105 / .16);
+    color: var(--color-accent);
+    font-weight: 600;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -3,15 +3,24 @@ import * as THREE from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { SEATS } from './layout'
+import { SEAT_KINDS } from '../data/seats'
+import { useLayout, type SeatKind } from './layout'
 import { useScene } from './sceneStore'
 
 const COLORS = {
-  available: new THREE.Color('#bb2339'),
-  hover: new THREE.Color('#e0566a'),
   occupied: new THREE.Color('#302931'),
+  blocked: new THREE.Color('#1c1718'),
   selected: new THREE.Color('#ffbb42'),
 }
+
+const WHITE = new THREE.Color('#ffffff')
+const KIND = Object.fromEntries(
+  Object.entries(SEAT_KINDS).map(([kind, info]) => {
+    const base = new THREE.Color(info.color)
+    const hover = kind === 'comum' ? new THREE.Color('#e0566a') : base.clone().lerp(WHITE, 0.28)
+    return [kind, { base, hover }]
+  }),
+) as Record<SeatKind, { base: THREE.Color; hover: THREE.Color }>
 
 type Vec3 = [number, number, number]
 
@@ -47,12 +56,14 @@ function buildRecliner() {
 
 interface Props {
   occupied: Set<string>
+  blocked: Set<string>
   selected: string[]
   interactive: boolean
   onSeatClick?: (id: string) => void
 }
 
-export function Seats({ occupied, selected, interactive, onSeatClick }: Props) {
+export function Seats({ occupied, blocked, selected, interactive, onSeatClick }: Props) {
+  const { seats } = useLayout()
   const mesh = useRef<THREE.InstancedMesh>(null!)
   const hitMesh = useRef<THREE.InstancedMesh>(null!)
   const geometry = useMemo(() => buildRecliner(), [])
@@ -69,8 +80,8 @@ export function Seats({ occupied, selected, interactive, onSeatClick }: Props) {
       }),
     [],
   )
-  const colors = useMemo(() => SEATS.map(() => COLORS.available.clone()), [])
-  const lifts = useRef(new Float32Array(SEATS.length))
+  const colors = useMemo(() => seats.map((s) => KIND[s.kind].base.clone()), [seats])
+  const lifts = useRef(new Float32Array(seats.length))
   const dummy = useMemo(() => new THREE.Object3D(), [])
   const selectedSet = useMemo(() => new Set(selected), [selected])
 
@@ -79,11 +90,12 @@ export function Seats({ occupied, selected, interactive, onSeatClick }: Props) {
   useLayoutEffect(() => useScene.subscribe((s) => (hoveredRef.current = s.hovered)), [])
 
   useLayoutEffect(() => {
-    SEATS.forEach((s, i) => {
+    lifts.current = new Float32Array(seats.length)
+    seats.forEach((s, i) => {
       dummy.position.set(...s.position)
+      dummy.scale.setScalar(1)
       dummy.updateMatrix()
       mesh.current.setMatrixAt(i, dummy.matrix)
-      // O pivô da poltrona fica no piso. A área de toque cobre o encosto.
       dummy.position.y += 0.74
       dummy.position.z += 0.06
       dummy.updateMatrix()
@@ -92,21 +104,24 @@ export function Seats({ occupied, selected, interactive, onSeatClick }: Props) {
     })
     mesh.current.instanceMatrix.needsUpdate = true
     hitMesh.current.instanceMatrix.needsUpdate = true
+    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
     mesh.current.computeBoundingSphere()
-  }, [colors, dummy])
+  }, [seats, colors, dummy])
 
   useFrame((_, dt) => {
-    const lift = lifts.current
     const k = 1 - Math.exp(-dt * 9)
     let dirtyColor = false
     let dirtyMatrix = false
     const hovered = hoveredRef.current
-    for (let i = 0; i < SEATS.length; i++) {
-      const s = SEATS[i]
+    const lift = lifts.current
+    for (let i = 0; i < seats.length; i++) {
+      const s = seats[i]
       const isSel = selectedSet.has(s.id)
       const isOcc = !isSel && occupied.has(s.id)
-      const isHov = interactive && hovered === s.id && !isOcc
-      const target = isSel ? COLORS.selected : isOcc ? COLORS.occupied : isHov ? COLORS.hover : COLORS.available
+      const isBlk = !isSel && !isOcc && blocked.has(s.id)
+      const isHov = interactive && hovered === s.id && !isOcc && !isBlk
+      const kind = KIND[s.kind]
+      const target = isSel ? COLORS.selected : isOcc ? COLORS.occupied : isBlk ? COLORS.blocked : isHov ? kind.hover : kind.base
       const c = colors[i]
       if (Math.abs(c.r - target.r) + Math.abs(c.g - target.g) + Math.abs(c.b - target.b) > 0.002) {
         c.lerp(target, k)
@@ -127,21 +142,22 @@ export function Seats({ occupied, selected, interactive, onSeatClick }: Props) {
     if (dirtyMatrix) mesh.current.instanceMatrix.needsUpdate = true
   })
 
-  const seatAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => (e.instanceId === undefined ? null : SEATS[e.instanceId])
+  const seatAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => (e.instanceId === undefined ? null : seats[e.instanceId] ?? null)
+  const unavailable = (id: string) => occupied.has(id) || blocked.has(id)
 
   return (
     <group>
-      <instancedMesh ref={mesh} args={[geometry, material, SEATS.length]} frustumCulled={false} />
+      <instancedMesh ref={mesh} args={[geometry, material, seats.length]} frustumCulled={false} />
       <instancedMesh
         ref={hitMesh}
-        args={[undefined, undefined, SEATS.length]}
+        args={[undefined, undefined, seats.length]}
         visible={interactive}
         onPointerMove={(e) => {
           if (!interactive || useScene.getState().mode !== 'overview') return
           e.stopPropagation()
           const s = seatAt(e)
           if (s && hoveredRef.current !== s.id) setHovered(s.id)
-          document.body.style.cursor = s && (!occupied.has(s.id) || useScene.getState().preview) ? 'pointer' : 'not-allowed'
+          document.body.style.cursor = s && (!unavailable(s.id) || useScene.getState().preview) ? 'pointer' : 'not-allowed'
         }}
         onPointerOut={() => {
           setHovered(null)

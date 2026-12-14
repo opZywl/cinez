@@ -5,11 +5,12 @@ import { PageLoader } from '../components/Checkout'
 import { SceneBoundary } from '../components/SceneBoundary'
 import { Ticket } from '../components/Ticket'
 import { Button } from '../components/ui'
+import { isIngressoSession, useIngressoSeats } from '../data/ingresso'
 import { BASE_URL } from '../lib/base'
 import { useCheckout } from '../lib/useCheckout'
 import { useAccount } from '../store/account'
 import { useBooking } from '../store/booking'
-import { occupiedSeats } from '../three/layout'
+import { DEMO_LAYOUT, layoutFor, occupiedSeats } from '../three/layout'
 import { useScene } from '../three/sceneStore'
 
 const Theater = lazy(() => import('../three/Theater'))
@@ -23,20 +24,31 @@ export default function ConfirmedPage() {
   const ticket = tickets.find((t) => t.code === bookingCode && t.sessionId === sessionId)
   const firstSeat = ticket?.seats[0]
   const [showTicket, setShowTicket] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const occupied = useMemo(() => sessionId ? occupiedSeats(sessionId) : new Set<string>(), [sessionId])
+  const real = isIngressoSession(sessionId)
+  const live = useIngressoSeats(real ? sessionId : undefined, { live: false })
+  const map = live.data
+  const layout = useMemo(() => (real ? (map?.seatSelection ? layoutFor(map) : undefined) : DEMO_LAYOUT), [real, map])
+  const occupied = useMemo(() => {
+    if (!sessionId) return new Set<string>()
+    if (!real) return occupiedSeats(sessionId)
+    return new Set(map?.seats.filter((s) => s.status === 'ocupado').map((s) => s.id))
+  }, [sessionId, real, map])
+  const blocked = useMemo(() => new Set(map?.seats.filter((s) => s.status === 'bloqueado').map((s) => s.id)), [map])
+  const skip = real && (live.isError || (!!map && !map.seatSelection) || (!!layout && !!firstSeat && !layout.byId.has(firstSeat)))
+  const reveal = showTicket || skip
 
   useEffect(() => {
-    if (!firstSeat || showTicket || ctx.status !== 'ready') return
+    if (!firstSeat || reveal || ctx.status !== 'ready' || !layout) return
     const scene = useScene.getState()
     scene.resetScene()
     useScene.setState({ focusSeat: firstSeat, mode: 'show', playing: true })
     const dim = window.setTimeout(() => scene.setLights(0.06), 1750)
-    const reveal = window.setTimeout(() => setShowTicket(true), 2900)
+    const open = window.setTimeout(() => setShowTicket(true), 2900)
     return () => {
       window.clearTimeout(dim)
-      window.clearTimeout(reveal)
+      window.clearTimeout(open)
     }
-  }, [firstSeat, showTicket, ctx.status])
+  }, [firstSeat, reveal, ctx.status, layout])
 
   if (ctx.status === 'invalid') return <Navigate to="/" replace />
   if (ctx.status === 'loading') return <PageLoader />
@@ -49,13 +61,16 @@ export default function ConfirmedPage() {
   return (
     <main className="relative grid min-h-dvh place-items-center bg-ink">
       <img src={`${BASE_URL}sala.webp`} alt="" className="fixed inset-0 size-full object-cover" />
-      {!showTicket ? (
+      {!reveal ? (
         <>
           <div className="fixed inset-0">
-            <SceneBoundary fallback={null} onFailure={() => setShowTicket(true)}>
+            {layout && <SceneBoundary fallback={null} onFailure={() => setShowTicket(true)}>
               <Suspense fallback={null}>
                 <Theater
+                  key={layout.key}
+                  layout={layout}
                   occupied={occupied}
+                  blocked={blocked}
                   selected={ticket.seats}
                   palette={film.palette}
                   image={film.screen ?? film.poster}
@@ -63,7 +78,7 @@ export default function ConfirmedPage() {
                   interactive={false}
                 />
               </Suspense>
-            </SceneBoundary>
+            </SceneBoundary>}
           </div>
           <Button variant="accent" className="fixed bottom-8 z-10" onClick={() => setShowTicket(true)}>
             Ver ingresso agora <ArrowRight size={16} />

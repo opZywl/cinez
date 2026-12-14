@@ -36,9 +36,10 @@ As capturas usam o catálogo de demonstração, com seis filmes fictícios. Os [
 
 - Programação real de cinco cinemas de Campinas e Hortolândia (Cinemark Iguatemi, Kinoplex Dom Pedro, Cinesystem Hortolândia, Cine Araújo Bandeiras e Cinépolis Campinas Shopping) via API de conteúdo do Ingresso.com: filmes, horários, salas, formatos e preços, com link para a compra de verdade.
 - Sala de demonstração com filmes em cartaz e próximas estreias no Brasil via TMDB (pt-BR), com fallback para um catálogo próprio. Ali, sessões e salas são geradas de forma determinística por filme e horário.
-- A ocupação das poltronas e a compra são simuladas em todos os cinemas. Nenhuma cobrança é feita.
-- Programação por filme ou horário e seleção de até oito poltronas por compra.
-- Sala 3D com zoom, numeração e vista em primeira pessoa. O mapa 2D também funciona em navegadores sem WebGL.
+- Mapa real das salas desses cinemas, com o formato de cada sala, numeração, ocupação ao vivo (atualizada a cada 15 segundos) e poltronas especiais: cadeirante, acompanhante, pessoa obesa, mobilidade reduzida, namoradeira, VIP e D-Box. As poltronas são conferidas de novo ao continuar e antes de pagar.
+- A compra é de demonstração em todos os cinemas. Nenhuma cobrança é feita e nenhuma poltrona é reservada no Ingresso.com.
+- Programação por filme ou horário e seleção de até oito poltronas por compra (ou o limite da sessão no Ingresso.com).
+- Sala 3D montada a partir do mapa real, com zoom, numeração e vista em primeira pessoa. O mapa 2D também funciona em navegadores sem WebGL.
 - Fluxo **Poltronas → Bomboniere → Pagamento → Ingresso**, com carrinho persistido na sessão.
 - Conta de demonstração em um clique e ingressos salvos localmente por perfil. Os dados de acesso são fictícios.
 - Transições entre telas com a View Transitions API.

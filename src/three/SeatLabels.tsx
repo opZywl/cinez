@@ -1,32 +1,36 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { ROWS, SEATS, SEATS_PER_ROW } from './layout'
+import { useLayout, type SeatInfo } from './layout'
 import { useScene } from './sceneStore'
 
 const CELL_W = 128
 const CELL_H = 64
+const PER_ROW = 16
 
-function labelAtlas() {
+function labelAtlas(seats: SeatInfo[], cols: number, rows: number) {
   const c = document.createElement('canvas')
-  c.width = CELL_W * SEATS_PER_ROW
-  c.height = CELL_H * ROWS.length
+  c.width = CELL_W * cols
+  c.height = CELL_H * rows
   const ctx = c.getContext('2d')!
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = '700 38px -apple-system, "SF Pro Text", Inter, Helvetica, Arial, sans-serif'
-  for (const s of SEATS) {
-    const col = s.number - 1
-    const row = ROWS.indexOf(s.row as (typeof ROWS)[number])
-    const x = col * CELL_W
-    const y = row * CELL_H
+  seats.forEach((s, i) => {
+    const x = (i % cols) * CELL_W
+    const y = Math.floor(i / cols) * CELL_H
     ctx.fillStyle = 'rgba(13,8,9,0.85)'
     ctx.beginPath()
     ctx.roundRect(x + 14, y + 10, CELL_W - 28, CELL_H - 20, 14)
     ctx.fill()
+    let size = 38
+    ctx.font = `700 ${size}px -apple-system, "SF Pro Text", Inter, Helvetica, Arial, sans-serif`
+    while (size > 22 && ctx.measureText(s.id).width > CELL_W - 40) {
+      size -= 2
+      ctx.font = `700 ${size}px -apple-system, "SF Pro Text", Inter, Helvetica, Arial, sans-serif`
+    }
     ctx.fillStyle = '#fff'
     ctx.fillText(s.id, x + CELL_W / 2, y + CELL_H / 2 + 1)
-  }
+  })
   const tex = new THREE.CanvasTexture(c)
   tex.anisotropy = 8
   tex.colorSpace = THREE.SRGBColorSpace
@@ -61,22 +65,25 @@ const fragment = `
   }
 `
 
-export function SeatLabels({ occupied, selected }: { occupied: Set<string>; selected: string[] }) {
+export function SeatLabels({ occupied, blocked, selected }: { occupied: Set<string>; blocked: Set<string>; selected: string[] }) {
+  const { seats } = useLayout()
   const mesh = useRef<THREE.InstancedMesh>(null!)
-  const map = useMemo(() => labelAtlas(), [])
+  const cols = Math.max(1, Math.min(PER_ROW, seats.length))
+  const rows = Math.max(1, Math.ceil(seats.length / cols))
+  const map = useMemo(() => labelAtlas(seats, cols, rows), [seats, cols, rows])
   useEffect(() => () => map.dispose(), [map])
   const geometry = useMemo(() => {
     const g = new THREE.PlaneGeometry(0.88, 0.44)
-    const cells = new Float32Array(SEATS.length * 2)
-    SEATS.forEach((s, i) => {
-      cells[i * 2] = s.number - 1
-      cells[i * 2 + 1] = ROWS.length - 1 - ROWS.indexOf(s.row as (typeof ROWS)[number])
+    const cells = new Float32Array(seats.length * 2)
+    seats.forEach((_, i) => {
+      cells[i * 2] = i % cols
+      cells[i * 2 + 1] = rows - 1 - Math.floor(i / cols)
     })
     g.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2))
-    g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(SEATS.length * 3).fill(1), 3))
-    g.setAttribute('aAlpha', new THREE.InstancedBufferAttribute(new Float32Array(SEATS.length).fill(1), 1))
+    g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(seats.length * 3).fill(1), 3))
+    g.setAttribute('aAlpha', new THREE.InstancedBufferAttribute(new Float32Array(seats.length).fill(1), 1))
     return g
-  }, [])
+  }, [seats, cols, rows])
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -84,32 +91,32 @@ export function SeatLabels({ occupied, selected }: { occupied: Set<string>; sele
         fragmentShader: fragment,
         transparent: true,
         depthWrite: false,
-        uniforms: { uMap: { value: map }, uFade: { value: 0 }, uGrid: { value: new THREE.Vector2(SEATS_PER_ROW, ROWS.length) } },
+        uniforms: { uMap: { value: map }, uFade: { value: 0 }, uGrid: { value: new THREE.Vector2(cols, rows) } },
       }),
-    [map],
+    [map, cols, rows],
   )
 
   useLayoutEffect(() => {
     mesh.current.layers.set(1)
     const o = new THREE.Object3D()
-    SEATS.forEach((s, i) => {
+    seats.forEach((s, i) => {
       o.position.set(s.position[0], s.position[1] + 1.32, s.position[2] + 0.6)
       o.rotation.set(-0.75, 0, 0)
       o.updateMatrix()
       mesh.current.setMatrixAt(i, o.matrix)
     })
     mesh.current.instanceMatrix.needsUpdate = true
-  }, [])
+  }, [seats, geometry])
 
   useEffect(() => {
     const tint = geometry.getAttribute('aTint') as THREE.InstancedBufferAttribute
     const alpha = geometry.getAttribute('aAlpha') as THREE.InstancedBufferAttribute
     const sel = new Set(selected)
-    SEATS.forEach((s, i) => {
+    seats.forEach((s, i) => {
       if (sel.has(s.id)) {
         tint.setXYZ(i, 1, 0.72, 0.32)
         alpha.setX(i, 1)
-      } else if (occupied.has(s.id)) {
+      } else if (occupied.has(s.id) || blocked.has(s.id)) {
         tint.setXYZ(i, 0.6, 0.6, 0.6)
         alpha.setX(i, 0.28)
       } else {
@@ -119,7 +126,7 @@ export function SeatLabels({ occupied, selected }: { occupied: Set<string>; sele
     })
     tint.needsUpdate = true
     alpha.needsUpdate = true
-  }, [geometry, occupied, selected])
+  }, [seats, geometry, occupied, blocked, selected])
 
   useFrame((_, dt) => {
     const { showNumbers, mode } = useScene.getState()
@@ -129,5 +136,5 @@ export function SeatLabels({ occupied, selected }: { occupied: Set<string>; sele
     mesh.current.visible = u.value > 0.01
   })
 
-  return <instancedMesh ref={mesh} args={[geometry, material, SEATS.length]} frustumCulled={false} renderOrder={2} />
+  return <instancedMesh ref={mesh} args={[geometry, material, seats.length]} frustumCulled={false} renderOrder={2} />
 }

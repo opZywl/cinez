@@ -10,7 +10,8 @@ interface BookingState {
   bookingCode: string | null
 
   startSession: (id: string) => void
-  toggleSeat: (id: string) => boolean
+  toggleSeat: (id: string, max?: number) => boolean
+  removeSeats: (ids: string[]) => void
   setMeia: (n: number) => void
   setSnack: (id: string, qty: number) => void
   confirm: () => string
@@ -19,7 +20,7 @@ interface BookingState {
 
 const initial = { sessionId: null, seats: [], meia: 0, snacks: {}, bookingCode: null }
 
-const seatOrder = (a: string, b: string) => a[0].localeCompare(b[0]) || Number(a.slice(1)) - Number(b.slice(1))
+const seatOrder = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }).compare
 
 export const useBooking = create<BookingState>()(
   persist(
@@ -30,16 +31,22 @@ export const useBooking = create<BookingState>()(
         if (get().sessionId !== id || get().bookingCode) set({ ...initial, sessionId: id })
       },
 
-      toggleSeat: (id) => {
+      toggleSeat: (id, max = MAX_SEATS) => {
         const { seats, meia } = get()
         if (seats.includes(id)) {
           const next = seats.filter((s) => s !== id)
           set({ seats: next, meia: Math.min(meia, next.length) })
           return false
         }
-        if (seats.length >= MAX_SEATS) return false
+        if (seats.length >= max) return false
         set({ seats: [...seats, id].sort(seatOrder) })
         return true
+      },
+
+      removeSeats: (ids) => {
+        const { seats, meia } = get()
+        const next = seats.filter((s) => !ids.includes(s))
+        if (next.length !== seats.length) set({ seats: next, meia: Math.min(meia, next.length) })
       },
 
       setMeia: (n) => set({ meia: Math.max(0, Math.min(n, get().seats.length)) }),

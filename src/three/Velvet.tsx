@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { ROOM, SCREEN } from './layout'
+import { useLayout, type Layout } from './layout'
 
 type Point = [number, number, number]
 
@@ -24,25 +24,28 @@ function pleats(folds: number, profile: (u: number, v: number, wave: number) => 
   return geometry
 }
 
-function buildDrapes() {
+function buildDrapes({ room, screen }: Layout) {
+  const W = room.halfWidth
+  const folds = (n: number) => Math.max(n, Math.round((n * W) / 8))
+  const hem = screen.y + screen.height / 2 + 0.98
+  const sill = screen.y - screen.height / 2 - 0.46
   const panels = []
   for (const side of [-1, 1]) {
     panels.push(pleats(6, (u, v, wave) => {
       const gather = Math.abs(v - 0.36) ** 1.4
       const width = 0.82 + gather * 1.14
-      return [side * (ROOM.halfWidth - u * width), v * ROOM.height, SCREEN.z + 0.36 + wave * 0.105 + gather * 0.28]
+      return [side * (W - u * width), v * room.height, screen.z + 0.36 + wave * 0.105 + gather * 0.28]
     }))
     panels.push(pleats(7, (u, v, wave) => [
-      side * (ROOM.halfWidth - 0.1 - wave * 0.08), v * ROOM.height, u * 3.9 - 0.3,
+      side * (W - 0.1 - wave * 0.08), v * room.height, u * 3.9 - 0.3,
     ]))
   }
-  // Cortina superior com barras curvas e tecido franzido.
-  panels.push(pleats(54, (u, v, wave) => {
-    const hem = 8.4 - 0.45 * Math.sin(Math.PI * 3 * u) ** 2
-    return [(u - 0.5) * ROOM.halfWidth * 2, hem + v * (ROOM.height - hem), SCREEN.z + 0.25 + wave * 0.09]
+  panels.push(pleats(folds(54), (u, v, wave) => {
+    const edge = hem - 0.45 * Math.sin(Math.PI * 3 * u) ** 2
+    return [(u - 0.5) * W * 2, edge + v * (room.height - edge), screen.z + 0.25 + wave * 0.09]
   }))
-  panels.push(pleats(62, (u, v, wave) => [
-    (u - 0.5) * ROOM.halfWidth * 2, v * 1.52, SCREEN.z + 0.22 + wave * 0.06,
+  panels.push(pleats(folds(62), (u, v, wave) => [
+    (u - 0.5) * W * 2, v * sill, screen.z + 0.22 + wave * 0.06,
   ]))
   const merged = mergeGeometries(panels)!
   panels.forEach((p) => p.dispose())
@@ -50,7 +53,8 @@ function buildDrapes() {
 }
 
 export function Velvet() {
-  const fabric = useMemo(() => buildDrapes(), [])
+  const layout = useLayout()
+  const fabric = useMemo(() => buildDrapes(layout), [layout])
   return (
     <mesh geometry={fabric}>
       <meshStandardMaterial

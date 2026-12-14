@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CreditCard, Info, QrCode, Wallet } from 'lucide-react'
+import { CreditCard, Info, LoaderCircle, QrCode, TriangleAlert, Wallet } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router'
 import { brl } from '../lib/format'
 import { CheckoutShell, PageLoader } from '../components/Checkout'
@@ -7,6 +7,7 @@ import { useCheckout } from '../lib/useCheckout'
 import { useAccount } from '../store/account'
 import { Button, Stepper } from '../components/ui'
 import { ticketPrices, type TicketKind } from '../data/catalog'
+import { fetchIngressoSeats, isIngressoSession, takenSeats } from '../data/ingresso'
 import { cinemaById } from '../data/program'
 import { lineItems, totalOf, useBooking } from '../store/booking'
 
@@ -21,7 +22,9 @@ export default function PaymentPage() {
   const navigate = useNavigate()
   const state = useBooking()
   const [method, setMethod] = useState<(typeof METHODS)[number]['id']>('pix')
-  const [paying, setPaying] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'checking' | 'issuing'>('idle')
+  const [problem, setProblem] = useState('')
+  const paying = phase !== 'idle'
   const timer = useRef<number>(undefined)
   const { user, openAuth, addTicket } = useAccount()
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -34,12 +37,29 @@ export default function PaymentPage() {
 
   const prices = ticketPrices(session)
   const total = totalOf(lineItems(state, prices))
-  const pay = () => {
+  const pay = async () => {
     if (!user || paying) return
-    setPaying(true)
+    setProblem('')
+    if (isIngressoSession(session.id)) {
+      setPhase('checking')
+      try {
+        const fresh = await fetchIngressoSeats(session.id)
+        const lost = takenSeats(fresh, useBooking.getState().seats)
+        if (lost.length) {
+          navigate(`/compra/${session.id}/assentos`, { state: { lost } })
+          useBooking.getState().removeSeats(lost)
+          return
+        }
+      } catch {
+        setPhase('idle')
+        setProblem('Não conseguimos confirmar as poltronas com o Ingresso.com. Tente de novo.')
+        return
+      }
+    }
+    setPhase('issuing')
     timer.current = window.setTimeout(() => {
       if (useAccount.getState().user !== user) {
-        setPaying(false)
+        setPhase('idle')
         return
       }
       const code = state.confirm()
@@ -70,9 +90,16 @@ export default function PaymentPage() {
       title="Pagamento"
       subtitle="Confira os ingressos e escolha como pagar."
       action={user ? (
-        <Button variant="accent" className="w-full" onClick={pay} disabled={paying}>
-          {paying ? 'Emitindo ingresso…' : `Pagar ${brl(total)}`}
-        </Button>
+        <div className="space-y-3">
+          {problem && (
+            <p role="alert" className="flex items-start gap-2 rounded-xl border border-amber-300/25 bg-amber-300/10 px-3 py-2.5 text-sm text-amber-100">
+              <TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-300" />{problem}
+            </p>
+          )}
+          <Button variant="accent" className="w-full" onClick={pay} disabled={paying}>
+            {phase === 'checking' ? <><LoaderCircle size={16} className="animate-spin" />Confirmando poltronas…</> : phase === 'issuing' ? 'Emitindo ingresso…' : `Pagar ${brl(total)}`}
+          </Button>
+        </div>
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-muted">Entre para guardar o ingresso neste navegador.</p>

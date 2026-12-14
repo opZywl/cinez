@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mediaUrl } from '../lib/base'
-import { SCREEN } from './layout'
+import { useLayout } from './layout'
 import { sceneLevel, useScene } from './sceneStore'
 import { radialTexture, screenTitleTexture } from './textures'
 
@@ -88,6 +88,7 @@ interface Props {
 }
 
 export function Screen({ palette, caption, image }: Props) {
+  const frame = useLayout().screen
   const title = useMemo(() => screenTitleTexture('Cinez', caption), [caption])
   const halo = useMemo(() => radialTexture('rgba(255,236,210,1)'), [])
   const material = useMemo(
@@ -161,11 +162,11 @@ export function Screen({ palette, caption, image }: Props) {
   })
 
   return (
-    <group position={[0, SCREEN.y, SCREEN.z]}>
+    <group position={[0, frame.y, frame.z]}>
       <mesh ref={screen} material={material}>
-        <planeGeometry args={[SCREEN.width, SCREEN.height]} />
+        <planeGeometry args={[frame.width, frame.height]} />
       </mesh>
-      <mesh position-z={0.05} scale={[SCREEN.width * 1.7, SCREEN.height * 2.4, 1]}>
+      <mesh position-z={0.05} scale={[frame.width * 1.7, frame.height * 2.4, 1]}>
         <planeGeometry />
         <meshBasicMaterial
           ref={haloMat}
