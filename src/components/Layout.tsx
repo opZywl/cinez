@@ -1,111 +1,151 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUp, ArrowUpRight, Menu, Ticket, X } from 'lucide-react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { CINEMA } from '../data/catalog'
 import { REPO_URL, SITE } from '../data/site'
 import { AccountButton } from './Account'
 import { Logo } from './ui'
 
-export function Nav() {
-  const [scrolled, setScrolled] = useState(false)
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 8)
-    on()
-    window.addEventListener('scroll', on, { passive: true })
-    return () => window.removeEventListener('scroll', on)
-  }, [])
+const links = [
+  ['/', 'Início'],
+  ['/#em-cartaz', 'Em cartaz'],
+  ['/#a-sala', 'A sala'],
+  ['/#bomboniere', 'Bomboniere'],
+]
+const year = new Date().getFullYear()
 
-  const link = 'text-[0.8rem] text-fg/70 transition-colors hover:text-fg'
+function Nav() {
+  const { pathname } = useLocation()
+  const [scrolled, setScrolled] = useState(false)
+  const [active, setActive] = useState('/')
+  const [open, setOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const update = () => {
+      setScrolled(window.scrollY > 16)
+      const current = links.slice(1).filter(([url]) => {
+        const el = document.getElementById(url.slice(2))
+        return el && el.getBoundingClientRect().top <= 150
+      })
+      setActive(current.at(-1)?.[0] ?? pathname)
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [pathname])
 
   return (
     <header
       style={{ viewTransitionName: 'site-header' }}
-      className={`fixed inset-x-0 top-0 z-50 transition-[background,border-color] duration-500 ${
-        scrolled ? 'glass border-b border-line' : 'border-b border-transparent'
-      }`}
+      className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${scrolled || open ? 'glass border-line' : 'border-transparent bg-gradient-to-b from-black/45 to-transparent'}`}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          setOpen(false)
+          menuButton.current?.focus()
+        }
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
     >
-      <nav className="mx-auto flex h-12 max-w-[1120px] items-center justify-between px-5 sm:px-8">
-        <Link viewTransition to="/" aria-label="Cinez, início" className="text-[0.82rem] text-fg">
-          <Logo />
+      <nav aria-label="Principal" className="relative mx-auto flex h-16 max-w-[1320px] items-center justify-between px-5 sm:h-[76px] sm:px-8">
+        <Link to="/" onClick={() => setOpen(false)} aria-label="Cinez, início" className="flex">
+          <Logo className="text-[1.65rem] sm:text-[1.85rem]" />
         </Link>
-        <div className="hidden items-center gap-8 sm:flex">
-          <Link viewTransition to="/#em-cartaz" className={link}>
-            Em cartaz
-          </Link>
-          <Link viewTransition to="/#a-sala" className={link}>
-            A sala
-          </Link>
-          <Link viewTransition to="/#bomboniere" className={link}>
-            Bomboniere
-          </Link>
-        </div>
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-3 text-sm sm:gap-6">
           <AccountButton />
-          <Link viewTransition
-            to="/#em-cartaz"
-            className="rounded-full bg-accent px-3.5 py-1 text-[0.78rem] font-medium text-ink transition hover:bg-accent-soft"
+          <Link
+            viewTransition to="/meus-ingressos"
+            onClick={() => setOpen(false)}
+            aria-label="Meus ingressos"
+            className="flex h-10 items-center gap-2 rounded-full border border-fg/20 bg-white/5 px-3 font-medium transition hover:border-accent/60 hover:text-accent sm:px-4"
           >
-            Ingressos
+            <Ticket size={17} className="text-accent" />
+            <span className="hidden sm:inline">Meus ingressos</span>
           </Link>
+          <button
+            ref={menuButton}
+            className="grid size-9 place-items-center lg:hidden"
+            aria-label={open ? 'Fechar menu' : 'Abrir menu'}
+            aria-expanded={open}
+            aria-controls="menu"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X size={21} /> : <Menu size={21} />}
+          </button>
+        </div>
+        <div
+          id="menu"
+          className={`absolute inset-x-0 top-full flex-col rounded-b-3xl bg-surface p-4 shadow-2xl lg:top-1/2 lg:left-1/2 lg:flex lg:w-fit lg:-translate-x-1/2 lg:-translate-y-1/2 lg:flex-row lg:gap-8 lg:bg-transparent lg:p-0 lg:shadow-none ${open ? 'flex' : 'hidden'}`}
+        >
+          {links.map(([to, label]) => (
+            <Link key={to} to={to} onClick={() => setOpen(false)} aria-current={active === to ? 'location' : undefined}
+              className="flex items-center px-3 py-3 text-sm font-medium text-fg/75 transition hover:text-fg aria-[current=location]:text-accent lg:px-0">
+              {label}
+            </Link>
+          ))}
         </div>
       </nav>
     </header>
   )
 }
 
-export function Footer() {
+function Footer() {
+  const top = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   return (
-    <footer className="lamp relative bg-surface">
-      <div className="bulbs absolute inset-x-0 top-0 opacity-70" aria-hidden />
-      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-16 text-sm text-muted sm:grid-cols-[1.4fr_1fr_1fr] sm:px-8">
-        <div className="space-y-3">
-          <Logo className="text-fg" />
-          <p className="max-w-xs leading-relaxed">{CINEMA.tagline} Três salas, poltronas reclináveis e projeção a laser.</p>
-          <p className="kicker pt-2 text-[1.05rem]">Até a próxima sessão.</p>
-        </div>
-        <div className="space-y-2">
-          <p className="eyebrow text-brass">Visite</p>
-          <p>{CINEMA.address}</p>
-          <p>{CINEMA.hours}</p>
-        </div>
-        <div className="space-y-2">
-          <p className="eyebrow text-brass">Projeto</p>
-          <p>Cinema fictício criado por {SITE.author.name} para portfólio. Nenhuma compra é real.</p>
-          <p className="text-xs leading-relaxed text-subtle">
-            Dados e imagens de filmes fornecidos pelo TMDB. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
-          </p>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 pt-2 text-xs">
-            {SITE.socials.map((social) => (
-              <a
-                key={social.id}
-                href={social.href}
-                target={social.href.startsWith('mailto:') ? undefined : '_blank'}
-                rel={social.href.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
-                className="text-subtle transition-colors hover:text-fg"
-              >
-                {social.label}
-              </a>
-            ))}
-            <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="text-subtle transition-colors hover:text-fg">
-              Código
-            </a>
+    <footer className="lamp overflow-hidden border-t border-line bg-[#100c0d]">
+      <div className="mx-auto max-w-[1248px] px-5 pt-16 text-sm text-muted sm:px-8 md:pt-20">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4 lg:grid-cols-[1.5fr_1fr_1.4fr_1fr_0.65fr] [&_a:hover]:text-accent [&_a]:transition-colors [&_h2]:mb-5 [&_li+li]:mt-3">
+          <div className="col-span-2 md:col-span-4 lg:col-span-1">
+            <Link to="/" aria-label="Cinez, início"><Logo className="text-[1.8rem] text-fg" /></Link>
+            <p className="mt-4 max-w-56 leading-relaxed">Seu cinema em Hortolândia. Três salas, poltronas reclináveis e projeção a laser.</p>
+            <p className="serif-accent mt-4 text-lg text-accent-soft">Até a próxima sessão.</p>
+          </div>
+          <div>
+            <h2 className="eyebrow">Explore</h2>
+            <ul>
+              {links.slice(1).map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}
+              <li><Link to="/meus-ingressos">Meus ingressos</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h2 className="eyebrow">Visite</h2>
+            <p className="max-w-44 leading-relaxed">{CINEMA.address}</p>
+            <p className="mt-3 max-w-40 leading-relaxed">{CINEMA.hours}</p>
+          </div>
+          <div>
+            <h2 className="eyebrow">Projeto</h2>
+            <ul>
+              <li><a href={SITE.author.portfolio} target="_blank" rel="noreferrer">{SITE.author.name} <ArrowUpRight className="inline" size={14} /></a></li>
+              <li><a href={REPO_URL} target="_blank" rel="noreferrer">Código-fonte <ArrowUpRight className="inline" size={14} /></a></li>
+              {SITE.socials.filter((s) => s.id === 'email' || s.id === 'github').map((s) => <li key={s.id}><a href={s.href}>{s.label}</a></li>)}
+            </ul>
+          </div>
+          <div>
+            <h2 className="eyebrow">Redes</h2>
+            <ul>
+              {SITE.socials.filter((s) => s.id !== 'email' && s.id !== 'github').map((s) => (
+                <li key={s.id}><a href={s.href} target="_blank" rel="noreferrer">{s.label}</a></li>
+              ))}
+            </ul>
           </div>
         </div>
+        <div className="mt-14 flex flex-wrap items-center justify-between gap-6 border-t border-line pt-7">
+          <div className="space-y-1 text-xs leading-relaxed text-subtle">
+            <p>© {year} Cinez · {SITE.author.name}. Cinema fictício para portfólio. Nenhuma compra é real.</p>
+            <p>Filmes e imagens do <a href="https://www.themoviedb.org/" className="underline underline-offset-2">TMDB</a>. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>
+          </div>
+          <button onClick={top} className="flex items-center gap-2 rounded-full border border-line bg-white/5 px-4 py-3 text-fg transition hover:bg-white/10">
+            Voltar ao topo <ArrowUp size={15} />
+          </button>
+        </div>
       </div>
-      <p className="mx-auto max-w-[1120px] px-5 pb-10 text-xs text-subtle sm:px-8">
-        © {new Date().getFullYear()} Cinez · {SITE.author.name}. Sessões e preços são fictícios.
-      </p>
+      <div className="mt-10 flex justify-center text-[min(25vw,348px)] text-accent-soft/[0.075]" aria-hidden>
+        <Logo mono className="-mb-[.22em]" />
+      </div>
     </footer>
   )
-}
-
-function HashScroll() {
-  const { hash, key } = useLocation()
-  useEffect(() => {
-    if (!hash) return
-    const id = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }))
-    return () => cancelAnimationFrame(id)
-  }, [hash, key])
-  return null
 }
 
 export function RootLayout() {
@@ -116,7 +156,6 @@ export function RootLayout() {
         <Outlet />
       </main>
       <Footer />
-      <HashScroll />
       <ScrollRestoration />
     </>
   )

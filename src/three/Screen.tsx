@@ -64,6 +64,8 @@ const fragment = `
       vec2 iuv = uv - 0.5;
       iuv.y *= uImageAspect / 2.39;
       iuv *= 0.94 - 0.03 * sin(t * 0.06);
+      // Cartazes verticais concentram os rostos no terço superior.
+      if (uImageAspect < 1.0) iuv.y += 0.24;
       vec3 img = texture2D(uImage, iuv + 0.5).rgb;
       film = img * (1.0 - 0.08 * length(c * vec2(0.35, 0.8)));
       flicker = 1.0;
