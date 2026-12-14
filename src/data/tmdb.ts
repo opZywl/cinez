@@ -1,5 +1,5 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
-import { apiUrl, webpUrl } from '../lib/base'
+import { BASE_URL, apiUrl, webpUrl } from '../lib/base'
 import { toISODate } from '../lib/format'
 import { LOCAL_FILMS, paletteFor, type Film, type Rating } from './catalog'
 
@@ -71,7 +71,7 @@ function pickScreen(d: Partial<TmdbDetails>, fallback: string | null) {
 function pickLogo(d: Partial<TmdbDetails>) {
   const logos = d.images?.logos ?? []
   const best = logos.find((l) => l.iso_639_1 === 'pt') ?? logos.find((l) => l.iso_639_1 === 'en') ?? logos[0]
-  return best ? tmdbAsset('w300', best.file_path) : undefined
+  return best ? tmdbAsset('w500', best.file_path) : undefined
 }
 
 function toFilm(m: TmdbMovie | TmdbDetails, genreNames: Map<number, string>): Film {
@@ -94,7 +94,7 @@ function toFilm(m: TmdbMovie | TmdbDetails, genreNames: Map<number, string>): Fi
     score: m.vote_average ? Math.round(m.vote_average * 10) / 10 : undefined,
     director: d.credits?.crew.find((c) => c.job === 'Director')?.name,
     cast: d.credits?.cast.slice(0, 4).map((c) => c.name) ?? [],
-    poster: tmdbAsset('w342', m.poster_path),
+    poster: tmdbAsset('w500', m.poster_path),
     backdrop: tmdbAsset('w780', m.backdrop_path),
     backdropHd: tmdbAsset('w1280', m.backdrop_path),
     screen: pickScreen(d, m.backdrop_path),
@@ -162,6 +162,7 @@ export function useNowPlaying() {
   const q = useQuery({
     queryKey: ['now-playing'],
     queryFn: fetchNowPlaying,
+    enabled: BASE_URL === '/',
     // Mostra o catálogo local na hora; troca pelo TMDB quando responder.
     placeholderData: LOCAL,
     retry: 1,
@@ -175,7 +176,7 @@ export function useNowPlaying() {
   }
   return q
 }
-export const useUpcoming = () => useQuery({ queryKey: ['upcoming'], queryFn: fetchUpcoming })
+export const useUpcoming = () => useQuery({ queryKey: ['upcoming'], queryFn: fetchUpcoming, enabled: BASE_URL === '/' })
 
 export function useFilm(id: string | undefined) {
   return useQuery({

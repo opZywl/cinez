@@ -28,7 +28,7 @@ export default function SeatsPage() {
 
   useEffect(() => {
     useScene.getState().resetScene()
-    useScene.getState().setPlaying(false)
+    useScene.getState().setPlaying(true)
     return () => {
       document.body.style.cursor = ''
     }
@@ -62,6 +62,7 @@ export default function SeatsPage() {
           occupied={occupied}
           selected={seats}
           palette={film.palette}
+          image={film.screen ?? film.poster}
           caption={`${film.title} · ${session.time}`}
           onSeatClick={onSeatClick}
         />

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { Film, Motif } from '../data/catalog'
 import { RatingBadge } from './RatingBadge'
 
@@ -100,28 +100,48 @@ export function MotifArt({ motif, palette, className, wide = false }: { motif: M
   )
 }
 
-export function Poster({ film, className = '', bare = false }: { film: Film; className?: string; bare?: boolean }) {
+interface PosterProps {
+  film: Film
+  className?: string
+  bare?: boolean
+  priority?: boolean
+  sizes?: string
+}
+
+function sources(src?: string) {
+  if (src?.includes('/t/p/w500/')) {
+    return [342, 500, 780].map((w) => `${src.replace('/w500/', `/w${w}/`)} ${w}w`).join(', ')
+  }
+  if (src?.includes('/cartazes/')) return `${src.replace('.webp', '-384.webp')} 384w, ${src} 768w`
+}
+
+export function Poster({ film, className = '', bare = false, priority = false, sizes = '200px' }: PosterProps) {
+  const [failed, setFailed] = useState<string[]>([])
+  const { poster } = film
+  const src = poster && failed.includes(poster) && poster.startsWith('/tmdb-img/')
+    ? poster.replace('/tmdb-img/', 'https://image.tmdb.org/')
+    : poster
   return (
-    <div className={`relative aspect-[2/3] overflow-hidden rounded-2xl bg-elevated ${className}`}>
-      {film.poster ? (
+    <div className={`relative aspect-[2/3] overflow-hidden rounded-xl bg-elevated ${className}`}>
+      {src && !failed.includes(src) ? (
         <img
-          src={film.poster}
+          src={src}
+          srcSet={sources(src)}
+          sizes={sizes}
           alt={`Pôster de ${film.title}`}
-          width={342}
-          height={513}
-          loading="lazy"
+          width={500}
+          height={750}
+          draggable={false}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
           decoding="async"
+          onError={() => setFailed((prev) => [...prev, src])}
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : (
         <>
           <MotifArt motif={film.motif ?? 'orb'} palette={film.palette} className="absolute inset-0 h-full w-full" />
-          {!bare && (
-            <div className="absolute inset-x-0 bottom-0 p-4">
-              <p className="text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-white/60">{film.genres[0]}</p>
-              <p className="mt-1 text-lg font-semibold leading-tight tracking-tight text-white">{film.title}</p>
-            </div>
-          )}
+          <p className="absolute inset-x-0 bottom-[10%] text-center font-serif text-[clamp(12px,1.4vw,20px)] leading-tight text-white">{film.title}</p>
         </>
       )}
       {!bare && film.rating && <RatingBadge rating={film.rating} className="absolute top-3 right-3" />}
