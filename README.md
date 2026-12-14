@@ -97,12 +97,28 @@ O token pode ser criado gratuitamente em [themoviedb.org/settings/api](https://w
 | `pnpm preview` | Serve o build localmente |
 | `pnpm lint` | Lint com oxlint |
 
+## CI
+
+Todo push e PR na `main` roda o workflow [CI](.github/workflows/ci.yml):
+
+1. `pnpm install --frozen-lockfile`
+2. `pnpm typecheck`
+3. `pnpm lint`
+4. `pnpm build`
+
+Dependabot atualiza npm e GitHub Actions em [`.github/dependabot.yml`](.github/dependabot.yml).
+
 ## Deploy
 
 Live em **[cinez-yzy.vercel.app](https://cinez-yzy.vercel.app)**.
 
-O projeto está pronto para a Vercel: `vercel.json` configura as rotas da SPA e `api/tmdb` vira uma função Edge.
-Defina a variável de ambiente `TMDB_TOKEN` no projeto da Vercel e aponte o domínio `cinez-yzy.vercel.app` (ou o alias do projeto `cinez-yzy`).
+O `vercel.json` define framework Vite, build com pnpm, `dist` como output, rewrites da SPA, proxy das imagens do TMDB, função Edge em `api/tmdb` e headers de cache/segurança.
+
+Na Vercel:
+
+1. Importe o repo `opZywl/cinez` (projeto `cinez-yzy` gera `cinez-yzy.vercel.app`).
+2. Defina a variável de ambiente `TMDB_TOKEN`.
+3. Framework e comandos já vêm do `vercel.json`; não precisa sobrescrever.
 
 ## Autor
 
