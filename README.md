@@ -15,29 +15,31 @@ Projeto de portfólio por [Lucas Lima](https://lucas-lima.xyz) ([@opZywl](https:
 ![Vite](https://img.shields.io/badge/Vite-646cff?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-0f172a?logo=tailwindcss&logoColor=38bdf8)
 
-![Sala 3D do Cinez](docs/screenshots/02-sala.webp)
+![Vitrine do Cinez](docs/screenshots/01-home.webp)
 
 </div>
 
 ## A ideia
 
-Escolher poltrona costuma ser uma grade de quadradinhos: você só descobre se o lugar é bom quando a luz apaga.
-No Cinez você escolhe **dentro da sala**: gira a câmera, vê a numeração e, com um clique, **senta na poltrona** para ver a tela exatamente de onde vai assistir.
+Escolha um filme na vitrine, consulte os horários e entre na sala. Antes de marcar as poltronas, dá para comparar a vista da tela de qualquer um dos 120 lugares. Na página inicial, as prévias de C3, F6 e J10 mostram a diferença entre a frente, o centro e o fundo.
+
+As capturas usam o catálogo de demonstração, com seis filmes fictícios. Os [cartazes e as cenas panorâmicas](docs/arte.md) foram criados para o Cinez.
 
 | | |
 |---|---|
-| ![Home com filmes em cartaz](docs/screenshots/01-home.webp) | ![Vista da poltrona](docs/screenshots/03-vista-da-poltrona.webp) |
-| **Em cartaz** com dados reais do TMDB: backdrops, logos, trailers, classificação indicativa brasileira. | **Vista da tela**: a câmera voa até a poltrona e mostra a sala em primeira pessoa. |
+| ![Poltronas numeradas da sala 3D](docs/screenshots/02-sala.webp) | ![Vista da poltrona](docs/screenshots/03-vista-da-poltrona.webp) |
+| **Sala 3D** com iluminação lateral, cortinas de veludo e projeção do filme escolhido. | **Vista da tela** a partir da poltrona selecionada, com controle da câmera. |
 | ![Bomboniere 3D](docs/screenshots/04-bomboniere.webp) | ![Ingresso na tela do cinema](docs/screenshots/05-ingresso.webp) |
-| **Bomboniere** com vitrine 3D: o balde muda de tamanho e os combos ganham copos. | **Confirmação**: as luzes da sala apagam e o ingresso com QR code aparece na tela. |
+| **Bomboniere** com balde e copos em 3D. Arraste para girar o combo. | **Ingresso digital** com cartaz, dados da sessão, poltronas e QR code. |
 
 ## Funcionalidades
 
 - Filmes em cartaz e próximas estreias no Brasil via TMDB (pt-BR), com fallback para um catálogo de demonstração.
 - Sessões, salas e ocupação geradas de forma determinística por filme e horário.
-- Sala 3D: girar, zoom, numeração das poltronas, ocupadas x disponíveis, até 8 poltronas por compra.
+- Programação por filme ou horário e seleção de até oito poltronas por compra.
+- Sala 3D com zoom, numeração e vista em primeira pessoa. O mapa 2D também funciona em navegadores sem WebGL.
 - Fluxo **Poltronas → Bomboniere → Pagamento → Ingresso**, com carrinho persistido na sessão.
-- Conta de demonstração (login simulado) e "Meus ingressos".
+- Conta de demonstração em um clique e ingressos salvos localmente por perfil. Os dados de acesso são fictícios.
 - Transições entre telas com a View Transitions API.
 - Acessível: navegação por teclado, `aria-*` e respeito a `prefers-reduced-motion`.
 
