@@ -104,7 +104,15 @@ export function Poster({ film, className = '', bare = false }: { film: Film; cla
   return (
     <div className={`relative aspect-[2/3] overflow-hidden rounded-2xl bg-elevated ${className}`}>
       {film.poster ? (
-        <img src={film.poster} alt={`Pôster de ${film.title}`} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          src={film.poster}
+          alt={`Pôster de ${film.title}`}
+          width={342}
+          height={513}
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
       ) : (
         <>
           <MotifArt motif={film.motif ?? 'orb'} palette={film.palette} className="absolute inset-0 h-full w-full" />

@@ -86,8 +86,11 @@ function Featured({ films, onTrailer }: { films: Film[]; onTrailer: (f: Film) =>
         >
           {f.backdrop ? (
             <img
-              src={f.backdropHd ?? f.backdrop}
+              src={i === index ? (f.backdropHd ?? f.backdrop) : f.backdrop}
               alt=""
+              width={1280}
+              height={720}
+              decoding="async"
               fetchPriority={i === 0 ? 'high' : 'low'}
               loading={i === 0 ? 'eager' : 'lazy'}
               className={`h-full w-full object-cover object-[center_20%] transition-transform duration-[9000ms] ease-linear ${i === index ? 'scale-105' : 'scale-100'}`}

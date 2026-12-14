@@ -1,9 +1,14 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
-import { apiUrl } from '../lib/base'
+import { apiUrl, webpUrl } from '../lib/base'
 import { toISODate } from '../lib/format'
 import { LOCAL_FILMS, paletteFor, type Film, type Rating } from './catalog'
 
 const IMG = 'https://image.tmdb.org/t/p'
+
+function tmdbAsset(size: 'w300' | 'w342' | 'w500' | 'w780' | 'w1280', path: string | null | undefined) {
+  if (!path) return undefined
+  return webpUrl(`${IMG}/${size}${path}`, 100)
+}
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 1000 * 60 * 30, retry: 1, refetchOnWindowFocus: false } },
@@ -60,13 +65,13 @@ function pickScreen(d: Partial<TmdbDetails>, fallback: string | null) {
     .filter((b) => b.iso_639_1 === null && b.width >= 1280)
     .sort((a, b) => b.vote_average - a.vote_average)[0]
   const path = clean?.file_path ?? fallback
-  return path ? `${IMG}/w1280${path}` : undefined
+  return tmdbAsset('w1280', path)
 }
 
 function pickLogo(d: Partial<TmdbDetails>) {
   const logos = d.images?.logos ?? []
   const best = logos.find((l) => l.iso_639_1 === 'pt') ?? logos.find((l) => l.iso_639_1 === 'en') ?? logos[0]
-  return best ? `${IMG}/w500${best.file_path}` : undefined
+  return best ? tmdbAsset('w300', best.file_path) : undefined
 }
 
 function toFilm(m: TmdbMovie | TmdbDetails, genreNames: Map<number, string>): Film {
@@ -89,9 +94,9 @@ function toFilm(m: TmdbMovie | TmdbDetails, genreNames: Map<number, string>): Fi
     score: m.vote_average ? Math.round(m.vote_average * 10) / 10 : undefined,
     director: d.credits?.crew.find((c) => c.job === 'Director')?.name,
     cast: d.credits?.cast.slice(0, 4).map((c) => c.name) ?? [],
-    poster: m.poster_path ? `${IMG}/w500${m.poster_path}` : undefined,
-    backdrop: m.backdrop_path ? `${IMG}/w1280${m.backdrop_path}` : undefined,
-    backdropHd: m.backdrop_path ? `${IMG}/original${m.backdrop_path}` : undefined,
+    poster: tmdbAsset('w342', m.poster_path),
+    backdrop: tmdbAsset('w780', m.backdrop_path),
+    backdropHd: tmdbAsset('w1280', m.backdrop_path),
     screen: pickScreen(d, m.backdrop_path),
     logo: pickLogo(d),
     trailer: pickTrailer(d),
@@ -157,14 +162,16 @@ export function useNowPlaying() {
   const q = useQuery({
     queryKey: ['now-playing'],
     queryFn: fetchNowPlaying,
-    retry: 3,
-    retryDelay: (n) => Math.min(1000 * 2 ** n, 8000),
-    refetchInterval: (query) => (query.state.status === 'error' ? 20_000 : false),
+    // Mostra o catálogo local na hora; troca pelo TMDB quando responder.
+    placeholderData: LOCAL,
+    retry: 1,
+    retryDelay: 600,
+    refetchInterval: (query) => (query.state.status === 'error' ? 30_000 : false),
     refetchOnWindowFocus: (query) => query.state.status === 'error',
   })
   if (q.isError && !q.data) {
     if (import.meta.env.DEV) console.warn('[TMDB] usando catálogo de demonstração:', q.error)
-    return { ...q, data: LOCAL, isLoading: false }
+    return { ...q, data: LOCAL, isLoading: false, isPlaceholderData: false }
   }
   return q
 }

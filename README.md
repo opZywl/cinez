@@ -15,7 +15,7 @@ Projeto de portfólio por [Lucas Lima](https://lucas-lima.xyz) ([@opZywl](https:
 ![Vite](https://img.shields.io/badge/Vite-646cff?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-0f172a?logo=tailwindcss&logoColor=38bdf8)
 
-![Sala 3D do Cinez](docs/screenshots/02-sala.jpg)
+![Sala 3D do Cinez](docs/screenshots/02-sala.webp)
 
 </div>
 
@@ -26,9 +26,9 @@ No Cinez você escolhe **dentro da sala**: gira a câmera, vê a numeração e, 
 
 | | |
 |---|---|
-| ![Home com filmes em cartaz](docs/screenshots/01-home.jpg) | ![Vista da poltrona](docs/screenshots/03-vista-da-poltrona.jpg) |
+| ![Home com filmes em cartaz](docs/screenshots/01-home.webp) | ![Vista da poltrona](docs/screenshots/03-vista-da-poltrona.webp) |
 | **Em cartaz** com dados reais do TMDB: backdrops, logos, trailers, classificação indicativa brasileira. | **Vista da tela**: a câmera voa até a poltrona e mostra a sala em primeira pessoa. |
-| ![Bomboniere 3D](docs/screenshots/04-bomboniere.jpg) | ![Ingresso na tela do cinema](docs/screenshots/05-ingresso.jpg) |
+| ![Bomboniere 3D](docs/screenshots/04-bomboniere.webp) | ![Ingresso na tela do cinema](docs/screenshots/05-ingresso.webp) |
 | **Bomboniere** com vitrine 3D: o balde muda de tamanho e os combos ganham copos. | **Confirmação**: as luzes da sala apagam e o ingresso com QR code aparece na tela. |
 
 ## Funcionalidades
