@@ -49,21 +49,24 @@ const fragment = `
     idle = mix(idle, vec3(0.06, 0.055, 0.05), title * 0.92);
 
     float t = uTime;
-    vec2 q = vec2(fbm(uv * 2.2 + vec2(t * 0.03, 0.0)), fbm(uv * 2.2 + vec2(5.2, t * 0.025)));
-    float n = fbm(uv * vec2(3.2, 1.8) + q * 1.6 + vec2(t * 0.02, -t * 0.015));
-    vec3 film = mix(uC1, uC2, smoothstep(0.25, 0.75, n));
-    film = mix(film, uC3, smoothstep(0.55, 0.9, n + q.x * 0.25) * 0.85);
-    float horizon = smoothstep(0.02, 0.0, abs(uv.y - 0.42 - 0.03 * sin(uv.x * 6.0 + t * 0.2)));
-    film += uC3 * horizon * 0.35;
-    film *= 0.55 + 0.7 * smoothstep(0.1, 0.85, q.y);
-    film *= 1.0 - 0.35 * length(c * vec2(0.4, 0.9));
-    film += (hash(uv * vec2(1931.0, 811.0) + fract(t * 7.0)) - 0.5) * 0.07;
-    float flicker = 0.97 + 0.03 * sin(t * 37.0);
+    vec3 film;
+    float flicker = 1.0;
+    if (uHasImage < 0.5) {
+      vec2 q = vec2(fbm(uv * 2.2 + vec2(t * 0.03, 0.0)), fbm(uv * 2.2 + vec2(5.2, t * 0.025)));
+      float n = fbm(uv * vec2(3.2, 1.8) + q * 1.6 + vec2(t * 0.02, -t * 0.015));
+      film = mix(uC1, uC2, smoothstep(0.25, 0.75, n));
+      film = mix(film, uC3, smoothstep(0.55, 0.9, n + q.x * 0.25) * 0.85);
+      float horizon = smoothstep(0.02, 0.0, abs(uv.y - 0.42 - 0.03 * sin(uv.x * 6.0 + t * 0.2)));
+      film += uC3 * horizon * 0.35;
+      film *= 0.55 + 0.7 * smoothstep(0.1, 0.85, q.y);
+      film *= 1.0 - 0.35 * length(c * vec2(0.4, 0.9));
+      film += (hash(uv * vec2(1931.0, 811.0) + fract(t * 7.0)) - 0.5) * 0.07;
+      flicker = 0.97 + 0.03 * sin(t * 37.0);
 
-    if (uHasImage > 0.5) {
+    } else {
       vec2 iuv = uv - 0.5;
       iuv.y *= uImageAspect / 2.39;
-      iuv *= 0.94 - 0.03 * sin(t * 0.06);
+      iuv *= 0.99;
       // Cartazes verticais concentram os rostos no terço superior.
       if (uImageAspect < 1.0) iuv.y += 0.24;
       vec3 img = texture2D(uImage, iuv + 0.5).rgb;
@@ -107,10 +110,12 @@ export function Screen({ palette, caption, image }: Props) {
       }),
     [title, palette],
   )
-  const uniforms = material.uniforms
+  const screen = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null!)
+  const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   useEffect(() => () => material.dispose(), [material])
 
   useEffect(() => {
+    const uniforms = screen.current.material.uniforms
     uniforms.uHasImage.value = 0
     uniforms.uWaiting.value = image ? 1 : 0
     if (!image) return
@@ -137,8 +142,9 @@ export function Screen({ palette, caption, image }: Props) {
       alive = false
       tex?.dispose()
     }
-  }, [image, uniforms])
+  }, [image, material])
   useEffect(() => () => title.dispose(), [title])
+  useEffect(() => () => halo.dispose(), [halo])
 
   const haloMat = useRef<THREE.MeshBasicMaterial>(null!)
   const filmTint = useMemo(() => new THREE.Color(palette[1]).lerp(new THREE.Color(palette[2]), 0.4), [palette])
@@ -147,7 +153,8 @@ export function Screen({ palette, caption, image }: Props) {
   useFrame((_, dt) => {
     const playing = useScene.getState().playing ? 1 : 0
     sceneLevel.screen += (playing - sceneLevel.screen) * (1 - Math.exp(-dt * 1.2))
-    uniforms.uTime.value += dt
+    const uniforms = screen.current.material.uniforms
+    if (!calm) uniforms.uTime.value += dt
     uniforms.uPlay.value = sceneLevel.screen
     haloMat.current.color.copy(idleTint).lerp(filmTint, sceneLevel.screen)
     haloMat.current.opacity = 0.1 + 0.1 * sceneLevel.lights
@@ -155,7 +162,7 @@ export function Screen({ palette, caption, image }: Props) {
 
   return (
     <group position={[0, SCREEN.y, SCREEN.z]}>
-      <mesh material={material}>
+      <mesh ref={screen} material={material}>
         <planeGeometry args={[SCREEN.width, SCREEN.height]} />
       </mesh>
       <mesh position-z={0.05} scale={[SCREEN.width * 1.7, SCREEN.height * 2.4, 1]}>

@@ -14,13 +14,13 @@ function labelAtlas() {
   const ctx = c.getContext('2d')!
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = '700 34px -apple-system, "SF Pro Text", Inter, Helvetica, Arial, sans-serif'
+  ctx.font = '700 38px -apple-system, "SF Pro Text", Inter, Helvetica, Arial, sans-serif'
   for (const s of SEATS) {
     const col = s.number - 1
     const row = ROWS.indexOf(s.row as (typeof ROWS)[number])
     const x = col * CELL_W
     const y = row * CELL_H
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'
+    ctx.fillStyle = 'rgba(13,8,9,0.85)'
     ctx.beginPath()
     ctx.roundRect(x + 14, y + 10, CELL_W - 28, CELL_H - 20, 14)
     ctx.fill()
@@ -63,9 +63,10 @@ const fragment = `
 
 export function SeatLabels({ occupied, selected }: { occupied: Set<string>; selected: string[] }) {
   const mesh = useRef<THREE.InstancedMesh>(null!)
-  const map = useMemo(labelAtlas, [])
+  const map = useMemo(() => labelAtlas(), [])
+  useEffect(() => () => map.dispose(), [map])
   const geometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(0.36, 0.18)
+    const g = new THREE.PlaneGeometry(0.88, 0.44)
     const cells = new Float32Array(SEATS.length * 2)
     SEATS.forEach((s, i) => {
       cells[i * 2] = s.number - 1
@@ -92,7 +93,7 @@ export function SeatLabels({ occupied, selected }: { occupied: Set<string>; sele
     mesh.current.layers.set(1)
     const o = new THREE.Object3D()
     SEATS.forEach((s, i) => {
-      o.position.set(s.position[0], s.position[1] + 1.47, s.position[2] + 0.56)
+      o.position.set(s.position[0], s.position[1] + 1.32, s.position[2] + 0.6)
       o.rotation.set(-0.75, 0, 0)
       o.updateMatrix()
       mesh.current.setMatrixAt(i, o.matrix)
@@ -123,7 +124,7 @@ export function SeatLabels({ occupied, selected }: { occupied: Set<string>; sele
   useFrame((_, dt) => {
     const { showNumbers, mode } = useScene.getState()
     const target = showNumbers && mode === 'overview' ? 1 : 0
-    const u = material.uniforms.uFade
+    const u = (mesh.current.material as THREE.ShaderMaterial).uniforms.uFade
     u.value += (target - u.value) * (1 - Math.exp(-dt * 8))
     mesh.current.visible = u.value > 0.01
   })

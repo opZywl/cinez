@@ -37,3 +37,31 @@ A single wide, symmetrical, straight on cinematic photograph of a dark luxurious
 ### pipoca.webp
 
 A delicious close-up advertising photograph for a Brazilian boutique movie theater, landscape 3:2. A striped burgundy and ivory cardboard popcorn bucket heaped with buttery golden popcorn and a deep red paper cup of iced cola with striped straw in the cupholder of a plush deep crimson velvet cinema chair, a few loose popped kernels on the armrest. The red seats of a cozy empty movie theater and tiny amber aisle lights are out of focus in the background. Soft cinematic warm sidelight from a projection screen, rich dark shadows and golden bokeh, super crisp detailed texture, appetizing. Hero product in center, absolutely no writing or logos, no people, no interface.
+
+## Cenas panorâmicas
+
+As seis imagens em `public/cenas/` foram criadas com ImageGen para a projeção e para a ficha de cada filme do catálogo fictício. Os arquivos `public/vista-*.webp` são capturas da sala 3D do Cinez.
+
+### horizonte-de-vidro.webp
+
+A gorgeous single live-action film still for a fictional Brazilian movie, ultra-wide CinemaScope 2.39:1, edge to edge with no black bars, no letters or typography, no logos. Cinematic composition designed for a real theater screen, atmospheric depth, rich dramatic color and strong silhouettes, textured luminous highlights, subtle analog 35mm film grain. A magnificent science fiction landscape. On the left third a lone woman astronaut seen from behind three-quarter view wearing a white exploration suit with a sunlit glass helmet, a life support pack, standing on a windswept bright burnt-orange dune. An epic expanse of orange sand dunes leading to jagged mountain ranges far below, a gleaming low sunset directly ahead slightly right of center, huge partially visible blue ringed planet spanning the deep starry cobalt sky. Bright and awe inspiring, real location photography, scale of a large format space epic.
+
+### a-ultima-estacao.webp
+
+A gorgeous single live-action film still for a fictional Brazilian movie, ultra-wide CinemaScope 2.39:1, edge to edge with no black bars, no letters or typography, no logos. Cinematic composition designed for a real theater screen, atmospheric depth, rich dramatic color and strong silhouettes, textured luminous highlights, subtle analog 35mm film grain. A melancholy golden sunset on the last day of a historic Brazilian railway in the 1950s. An old man wearing a conductor's cap, seen in profile on the far right, looking towards a dark vintage steam locomotive approaching on the left in backlit clouds of luminous golden steam, a few passengers in silhouette, dappled shadows cast by intricate iron arches along a platform, Minas Gerais mountains in the distance, amber light.
+
+### mare-baixa.webp
+
+A gorgeous single live-action film still for a fictional Brazilian movie, ultra-wide CinemaScope 2.39:1, edge to edge with no black bars, no letters or typography, no logos. Cinematic composition designed for a real theater screen, atmospheric depth, rich dramatic color and strong silhouettes, textured luminous highlights, subtle analog 35mm film grain. A moody Brazilian coastal mystery thriller. A woman in a bright yellow raincoat from behind on a black sand beach, towards the right third, looking out at a battered old car half buried in the wet sand near the retreating tide on the left. Towering sea cliffs, distant small coastal village on green hills, white sea foam, light rays piercing storm clouds. Cinematic dark teal and silver palette.
+
+### orbita.webp
+
+A gorgeous single 3D animated film still for a fictional Brazilian movie, ultra-wide CinemaScope 2.39:1, edge to edge with no black bars, no letters or typography, no logos. Cinematic composition designed for a real theater screen, atmospheric depth, rich dramatic color and strong silhouettes, textured luminous highlights, subtle analog 35mm film grain. A magical colorful high-end original 3D animated family film still. In a whimsical purple and deep indigo starfield, a tiny adorable round glowing pale yellow baby moon with rosy cheeks, little craters, two shiny dark eyes, joyful open mouth and tiny arms flies towards the viewer trailing glittering golden stardust, swinging around the spectacular curving rings of a huge tangerine planet with luminous peach clouds just to the right. Rich violet, coral and gold light. Exquisitely detailed stylized animation still.
+
+### noite-sem-fim.webp
+
+A gorgeous single live-action film still for a fictional Brazilian movie, ultra-wide CinemaScope 2.39:1, edge to edge with no black bars, no letters or typography, no logos. Cinematic composition designed for a real theater screen, atmospheric depth, rich dramatic color and strong silhouettes, textured luminous highlights, subtle analog 35mm film grain. A haunting gothic Brazilian arthouse film still. A black eclipse surrounded by an enormous fiery glowing red corona in a deep scarlet sky dominates the horizon. On an empty road between silhouetted black pines stands an isolated little church in rural southern Brazil, light in a single window. One tiny lonely figure walks towards the building. Foggy layers of mountains, dramatic crimson and black, beautifully eerie composition.
+
+### os-relojoeiros.webp
+
+A gorgeous single live-action film still for a fictional Brazilian movie, ultra-wide CinemaScope 2.39:1, edge to edge with no black bars, no letters or typography, no logos. Cinematic composition designed for a real theater screen, atmospheric depth, rich dramatic color and strong silhouettes, textured luminous highlights, subtle analog 35mm film grain. A grand Edwardian clockwork fantasy adventure film still. A young adult sister and her young adult brother, wearing dark Edwardian clothing and goggles on his forehead, leaning over a workbench together inside a grand old clock tower, examining a small golden pocketwatch that emits warm shimmering light reflected in their amazed faces. Their silhouettes and hair are rim lit by bright golden evening light through the translucent giant Roman numeral clock face filling the background. Intricate brass gears and teal shadows.

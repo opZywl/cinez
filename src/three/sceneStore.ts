@@ -8,6 +8,8 @@ interface SceneState {
   hovered: string | null
   lights: number
   playing: boolean
+  zoom: number
+  setZoom: (zoom: number) => void
   showNumbers: boolean
   preview: boolean
   setMode: (mode: SceneMode) => void
@@ -26,9 +28,11 @@ export const useScene = create<SceneState>()((set) => ({
   hovered: null,
   lights: 1,
   playing: false,
+  zoom: 1,
+  setZoom: (zoom) => set({ zoom: Math.min(1.15, Math.max(0.58, zoom)) }),
   showNumbers: false,
   preview: false,
-  setMode: (mode) => set({ mode }),
+  setMode: (mode) => set(mode === 'overview' ? { mode, focusSeat: null, preview: false } : { mode }),
   focus: (seat) => set({ focusSeat: seat, mode: 'focus', hovered: null }),
   setHovered: (hovered) => set({ hovered }),
   setLights: (lights) => set({ lights }),
@@ -36,7 +40,7 @@ export const useScene = create<SceneState>()((set) => ({
   toggleNumbers: () => set((s) => ({ showNumbers: !s.showNumbers })),
   setPreview: (preview) => set({ preview }),
   resetScene: () =>
-    set({ mode: 'intro', focusSeat: null, hovered: null, lights: 1, playing: false, preview: false }),
+    set({ mode: 'intro', zoom: 1, focusSeat: null, hovered: null, lights: 1, playing: false, preview: false }),
 }))
 
 export const sceneLevel = { lights: 1, screen: 0 }

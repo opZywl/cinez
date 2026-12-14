@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import { ROOM, SCREEN, SEAT_BY_ID } from './layout'
@@ -11,7 +11,6 @@ RectAreaLightUniformsLib.init()
 const damp = (a: number, b: number, lambda: number, dt: number) => a + (b - a) * (1 - Math.exp(-lambda * dt))
 
 export function Lights({ palette }: { palette: [string, string, string] }) {
-  const scene = useThree((s) => s.scene)
   const ambient = useRef<THREE.AmbientLight>(null!)
   const wash = useRef<THREE.Group>(null!)
   const screenLight = useRef<THREE.RectAreaLight>(null!)
@@ -20,14 +19,14 @@ export function Lights({ palette }: { palette: [string, string, string] }) {
   const idle = useMemo(() => new THREE.Color('#fff1de'), [])
   const film = useMemo(() => new THREE.Color(palette[1]).lerp(new THREE.Color(palette[2]), 0.35), [palette])
 
-  useFrame((_, dt) => {
+  useFrame(({ scene }, dt) => {
     const { lights, focusSeat, mode } = useScene.getState()
     sceneLevel.lights = damp(sceneLevel.lights, lights, 1.4, dt)
     const L = sceneLevel.lights
 
-    ambient.current.intensity = 0.05 + 0.25 * L
-    scene.environmentIntensity = 0.06 + 0.3 * L
-    wash.current.children.forEach((l) => ((l as THREE.PointLight).intensity = 26 * L))
+    ambient.current.intensity = 0.1 + 0.48 * L
+    scene.environmentIntensity = 0.08 + 0.48 * L
+    wash.current.children.forEach((l) => ((l as THREE.PointLight).intensity = 22 * L))
 
     screenLight.current.color.copy(idle).lerp(film, sceneLevel.screen)
     screenLight.current.intensity = 2.2 + 1.2 * (1 - sceneLevel.screen) * L
@@ -38,14 +37,14 @@ export function Lights({ palette }: { palette: [string, string, string] }) {
     seatLight.current.intensity = damp(seatLight.current.intensity, want, 3, dt)
   })
 
-  const W = ROOM.halfWidth - 0.6
+  const W = ROOM.halfWidth - 1.35
   return (
     <>
       <ambientLight ref={ambient} color="#ffdcc4" />
       <group ref={wash}>
-        {[4, 12, 18].flatMap((z) =>
+        {[2, 10, 17].flatMap((z) =>
           [-1, 1].map((s) => (
-            <pointLight key={`${z}${s}`} position={[s * W, 5.5 + z * 0.15, z]} color="#ffbf86" distance={14} decay={2} />
+            <pointLight key={`${z}${s}`} position={[s * W, 4.8 + z * 0.19, z]} color="#ffbf86" distance={14} decay={2} />
           )),
         )}
       </group>

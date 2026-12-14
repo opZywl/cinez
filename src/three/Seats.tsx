@@ -7,10 +7,10 @@ import { SEATS } from './layout'
 import { useScene } from './sceneStore'
 
 const COLORS = {
-  available: new THREE.Color('#a3303f'),
+  available: new THREE.Color('#bb2339'),
   hover: new THREE.Color('#e0566a'),
-  occupied: new THREE.Color('#151213'),
-  selected: new THREE.Color('#f0a13a'),
+  occupied: new THREE.Color('#302931'),
+  selected: new THREE.Color('#ffbb42'),
 }
 
 type Vec3 = [number, number, number]
@@ -29,8 +29,11 @@ function buildRecliner() {
   const parts = [
     part(new RoundedBoxGeometry(0.8, 0.24, 0.82, 2, 0.04), 0.28, [0, 0.12, 0]),
     part(new RoundedBoxGeometry(0.62, 0.2, 0.66, 2, 0.08), 1, [0, 0.34, -0.03]),
-    part(new RoundedBoxGeometry(0.64, 0.86, 0.22, 2, 0.09), 1, [0, 0.8, 0.31], lean),
-    part(new RoundedBoxGeometry(0.52, 0.22, 0.17, 2, 0.08), 1.08, [0, 1.3, 0.41], lean),
+    part(new RoundedBoxGeometry(0.72, 0.96, 0.245, 2, 0.115), 1, [0, 0.8, 0.31], lean),
+    part(new RoundedBoxGeometry(0.64, 0.24, 0.235, 2, 0.085), 1.1, [0, 1.275, 0.395], lean),
+    part(new RoundedBoxGeometry(0.56, 0.54, 0.055, 1, 0.025), 0.78, [0, 0.85, 0.431], lean),
+    part(new RoundedBoxGeometry(0.56, 0.55, 0.12, 1, 0.06), 1.08, [0, 0.84, 0.186], lean),
+    part(new RoundedBoxGeometry(0.64, 0.018, 0.18, 1, 0.008), 0.42, [0, 1.16, 0.392], lean),
     part(new RoundedBoxGeometry(0.6, 0.2, 0.07, 2, 0.03), 0.85, [0, 0.27, -0.37]),
     part(new RoundedBoxGeometry(0.13, 0.22, 0.8, 2, 0.05), 0.4, [-0.39, 0.55, 0]),
     part(new RoundedBoxGeometry(0.13, 0.22, 0.8, 2, 0.05), 0.4, [0.39, 0.55, 0]),
@@ -52,22 +55,22 @@ interface Props {
 export function Seats({ occupied, selected, interactive, onSeatClick }: Props) {
   const mesh = useRef<THREE.InstancedMesh>(null!)
   const hitMesh = useRef<THREE.InstancedMesh>(null!)
-  const geometry = useMemo(buildRecliner, [])
+  const geometry = useMemo(() => buildRecliner(), [])
   const material = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
         vertexColors: true,
-        roughness: 0.46,
-        clearcoat: 0.35,
+        roughness: 0.68,
+        clearcoat: 0.1,
         clearcoatRoughness: 0.45,
-        sheen: 0.35,
+        sheen: 0.19,
         sheenRoughness: 0.55,
         sheenColor: new THREE.Color('#ff8f80'),
       }),
     [],
   )
   const colors = useMemo(() => SEATS.map(() => COLORS.available.clone()), [])
-  const lift = useMemo(() => new Float32Array(SEATS.length), [])
+  const lifts = useRef(new Float32Array(SEATS.length))
   const dummy = useMemo(() => new THREE.Object3D(), [])
   const selectedSet = useMemo(() => new Set(selected), [selected])
 
@@ -80,6 +83,10 @@ export function Seats({ occupied, selected, interactive, onSeatClick }: Props) {
       dummy.position.set(...s.position)
       dummy.updateMatrix()
       mesh.current.setMatrixAt(i, dummy.matrix)
+      // O pivô da poltrona fica no piso. A área de toque cobre o encosto.
+      dummy.position.y += 0.74
+      dummy.position.z += 0.06
+      dummy.updateMatrix()
       hitMesh.current.setMatrixAt(i, dummy.matrix)
       mesh.current.setColorAt(i, colors[i])
     })
@@ -89,6 +96,7 @@ export function Seats({ occupied, selected, interactive, onSeatClick }: Props) {
   }, [colors, dummy])
 
   useFrame((_, dt) => {
+    const lift = lifts.current
     const k = 1 - Math.exp(-dt * 9)
     let dirtyColor = false
     let dirtyMatrix = false
@@ -129,21 +137,22 @@ export function Seats({ occupied, selected, interactive, onSeatClick }: Props) {
         args={[undefined, undefined, SEATS.length]}
         visible={interactive}
         onPointerMove={(e) => {
-          if (!interactive) return
+          if (!interactive || useScene.getState().mode !== 'overview') return
           e.stopPropagation()
           const s = seatAt(e)
           if (s && hoveredRef.current !== s.id) setHovered(s.id)
-          document.body.style.cursor = s && !occupied.has(s.id) ? 'pointer' : 'not-allowed'
+          document.body.style.cursor = s && (!occupied.has(s.id) || useScene.getState().preview) ? 'pointer' : 'not-allowed'
         }}
         onPointerOut={() => {
           setHovered(null)
           document.body.style.cursor = ''
         }}
         onClick={(e) => {
-          if (!interactive) return
+          if (!interactive || useScene.getState().mode !== 'overview') return
           e.stopPropagation()
           if (e.delta > 6) return
           const s = seatAt(e)
+          document.body.style.cursor = ''
           if (s) onSeatClick?.(s.id)
         }}
       >

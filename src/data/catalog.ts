@@ -61,6 +61,7 @@ export const LOCAL_FILMS: Film[] = [
   {
     id: 'horizonte-de-vidro',
     poster: `${BASE_URL}cartazes/horizonte-de-vidro.webp`,
+    screen: `${BASE_URL}cenas/horizonte-de-vidro.webp`,
     title: 'Horizonte de Vidro',
     tagline: 'Do outro lado do céu, alguém está olhando de volta.',
     genres: ['Ficção científica'],
@@ -78,6 +79,7 @@ export const LOCAL_FILMS: Film[] = [
   {
     id: 'a-ultima-estacao',
     poster: `${BASE_URL}cartazes/a-ultima-estacao.webp`,
+    screen: `${BASE_URL}cenas/a-ultima-estacao.webp`,
     title: 'A Última Estação',
     tagline: 'Toda viagem termina em algum lugar.',
     genres: ['Drama'],
@@ -95,6 +97,7 @@ export const LOCAL_FILMS: Film[] = [
   {
     id: 'mare-baixa',
     poster: `${BASE_URL}cartazes/mare-baixa.webp`,
+    screen: `${BASE_URL}cenas/mare-baixa.webp`,
     title: 'Maré Baixa',
     tagline: 'O mar devolve tudo. Inclusive segredos.',
     genres: ['Suspense'],
@@ -112,6 +115,7 @@ export const LOCAL_FILMS: Film[] = [
   {
     id: 'orbita',
     poster: `${BASE_URL}cartazes/orbita.webp`,
+    screen: `${BASE_URL}cenas/orbita.webp`,
     title: 'Órbita',
     tagline: 'Pequena demais para o universo. Grande demais para desistir.',
     genres: ['Animação'],
@@ -129,6 +133,7 @@ export const LOCAL_FILMS: Film[] = [
   {
     id: 'noite-sem-fim',
     poster: `${BASE_URL}cartazes/noite-sem-fim.webp`,
+    screen: `${BASE_URL}cenas/noite-sem-fim.webp`,
     title: 'Noite Sem Fim',
     tagline: 'O sol não vai nascer amanhã.',
     genres: ['Terror'],
@@ -146,6 +151,7 @@ export const LOCAL_FILMS: Film[] = [
   {
     id: 'os-relojoeiros',
     poster: `${BASE_URL}cartazes/os-relojoeiros.webp`,
+    screen: `${BASE_URL}cenas/os-relojoeiros.webp`,
     title: 'Os Relojoeiros',
     tagline: 'Eles consertam o tempo. Alguém quer quebrá-lo.',
     genres: ['Aventura'],

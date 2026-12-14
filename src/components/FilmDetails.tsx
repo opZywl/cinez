@@ -50,6 +50,7 @@ export function FilmDetails({ film, date, trailer, inRoom, onClose }: DetailsPro
   const days = nextDays(7).filter((d) => sessionsFor(film, d).some((s) => !isPast(s.date, s.time)))
   const [day, setDay] = useState(date && days.includes(date) ? date : nextSession(film)?.date ?? days[0])
   const [watching, setWatching] = useState(trailer)
+  const scene = film.backdropHd ?? film.screen
   const times = sessionsFor(film, day).filter((s) => !isPast(s.date, s.time))
 
   useEffect(() => {
@@ -74,15 +75,15 @@ export function FilmDetails({ film, date, trailer, inRoom, onClose }: DetailsPro
             allowFullScreen
             className="aspect-video w-full bg-black"
           />
-        ) : film.backdropHd && (
+        ) : scene && (
           <div className="relative">
-            <img src={film.backdropHd} alt="" className="aspect-[2.7] w-full object-cover object-[center_30%]" />
+            <img src={scene} alt="" className="aspect-[2.7] w-full object-cover object-[center_30%]" />
             <div className="absolute inset-0 bg-gradient-to-t from-surface to-transparent" />
           </div>
         )}
         <div className="lamp p-5 sm:p-8">
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-7">
-            {!film.backdropHd && !watching && <Poster film={film} bare className="w-28 shrink-0 shadow-xl sm:w-44" />}
+            {!scene && !watching && <Poster film={film} bare className="w-28 shrink-0 shadow-xl sm:w-44" />}
             <div>
               <h2 className="headline pr-8 text-3xl sm:text-4xl">{film.title}</h2>
               <FilmMeta film={film} />
