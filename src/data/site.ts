@@ -21,4 +21,4 @@ export const SITE = {
 
 export const REPO_URL = 'https://github.com/opZywl/cinez'
 
-export const pageTitle = (name: string) => `${SITE.name} • ${name}`
+export const pageTitle = (name: string) => `${SITE.name} • ${name}`.toLowerCase()
