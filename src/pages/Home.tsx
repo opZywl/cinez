@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { SNACKS, nextDays, nextSession, sessionsFor, type Film, type Session } from '../data/catalog'
 import { useNowPlaying, useUpcoming } from '../data/tmdb'
@@ -22,7 +22,7 @@ export default function Home() {
       <NextSessions films={films} loading={isLoading} />
 
       <Section id="em-cartaz" className="scroll-mt-16 pt-20 pb-8">
-        <SectionTitle eyebrow="Em cartaz" title="Todos os filmes desta semana.">
+        <SectionTitle kicker="em cartaz" title="Todos os filmes" accent="desta semana.">
           {data?.source === 'local' && (
             <p className="max-w-xs text-xs text-subtle">Catálogo de demonstração. Configure o TMDB para ver os filmes reais em cartaz.</p>
           )}
@@ -42,12 +42,15 @@ export default function Home() {
   )
 }
 
-function SectionTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
+function SectionTitle({ kicker, title, accent, children }: { kicker: string; title: string; accent?: string; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h2 className="headline mt-2 text-3xl sm:text-4xl">{title}</h2>
+        <p className="kicker">{kicker}</p>
+        <h2 className="headline mt-2 text-3xl sm:text-[2.6rem]">
+          {title}
+          {accent ? <span className="serif-accent text-accent-soft"> {accent}</span> : null}
+        </h2>
       </div>
       {children}
     </div>
@@ -100,12 +103,19 @@ function Featured({ films, onTrailer }: { films: Film[]; onTrailer: (f: Film) =>
           )}
         </div>
       ))}
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-black/30" />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/35 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-ink/40" />
+      <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/40 to-transparent" />
+      <div className="absolute inset-0 bg-[radial-gradient(70%_55%_at_50%_0%,rgb(242_178_76/0.10),transparent_70%)]" />
+      <div className="curtain pointer-events-none absolute inset-y-0 left-0 w-[clamp(18px,4vw,68px)] [mask-image:linear-gradient(90deg,#000_45%,transparent)]" aria-hidden />
+      <div className="curtain pointer-events-none absolute inset-y-0 right-0 w-[clamp(18px,4vw,68px)] [mask-image:linear-gradient(270deg,#000_45%,transparent)]" aria-hidden />
+      <div className="bulbs pointer-events-none absolute inset-x-0 bottom-0 opacity-60" aria-hidden />
 
       <Section className="relative flex h-full flex-col justify-end pb-14">
         <div key={film.id} className="max-w-xl animate-[fade-up_.9s_var(--ease-apple)_both]">
-          <p className="eyebrow text-white/70">Em cartaz{next ? ` · Sala ${next.room}` : ''}</p>
+          <p className="eyebrow flex items-center gap-2 text-fg/75">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+            Em cartaz{next ? ` · Sala ${next.room}` : ''}
+          </p>
           {film.logo ? (
             <img src={film.logo} alt={film.title} className="mt-4 max-h-28 max-w-[340px] object-contain object-left drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]" />
           ) : (
@@ -128,16 +138,16 @@ function Featured({ films, onTrailer }: { films: Film[]; onTrailer: (f: Film) =>
             {film.trailer && (
               <button
                 onClick={() => onTrailer(film)}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-white/12 px-5 text-[0.95rem] font-medium backdrop-blur-md transition hover:bg-white/20"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-fg/12 px-5 text-[0.95rem] font-medium ring-1 ring-fg/10 backdrop-blur-md transition hover:bg-fg/20"
               >
                 <PlayIcon /> Trailer
               </button>
             )}
             {todaySessions.length > 0 && (
               <div className="flex items-center gap-1.5 sm:ml-2">
-                <span className="mr-1 text-xs text-white/50">Hoje</span>
+                <span className="kicker mr-1 text-sm">hoje</span>
                 {todaySessions.slice(0, 3).map((s) => (
-                  <Link viewTransition key={s.id} to={seatsUrl(s.id)} className="rounded-full border border-white/20 px-2.5 py-1 text-xs tabular-nums text-white/85 transition hover:border-accent hover:text-accent">
+                  <Link viewTransition key={s.id} to={seatsUrl(s.id)} className="ticket-chip bg-[#f3e6d0] px-3 py-1 text-xs font-semibold tabular-nums text-ink/85 transition hover:bg-accent hover:text-ink">
                     {s.time}
                   </Link>
                 ))}
@@ -155,11 +165,11 @@ function Featured({ films, onTrailer }: { films: Film[]; onTrailer: (f: Film) =>
               aria-label={f.title}
               onClick={() => setIndex(i)}
               className={`group relative aspect-video w-36 overflow-hidden rounded-lg ring-1 transition duration-500 ${
-                i === index ? 'ring-white/70' : 'opacity-55 ring-white/10 hover:opacity-90'
+                i === index ? 'ring-accent-soft/80' : 'opacity-55 ring-fg/10 hover:opacity-90'
               }`}
             >
               {f.backdrop ? <img src={f.backdrop} alt="" loading="lazy" className="h-full w-full object-cover" /> : <MotifArt motif={f.motif ?? 'orb'} palette={f.palette} wide className="h-full w-full" />}
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2 pt-4 pb-1.5 text-left text-[0.68rem] font-medium leading-tight">
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/95 to-transparent px-2 pt-4 pb-1.5 text-left text-[0.68rem] font-medium leading-tight">
                 <span className="line-clamp-1">{f.title}</span>
               </span>
               {i === index && (
@@ -189,7 +199,7 @@ function NextSessions({ films, loading }: { films: Film[]; loading: boolean }) {
 
   return (
     <Section className="pt-16">
-      <SectionTitle eyebrow="Próximas sessões" title="Começando em breve." />
+      <SectionTitle kicker="próximas sessões" title="Começando" accent="em breve." />
       <Rail className="mt-6">
         {loading
           ? Array.from({ length: 5 }, (_, i) => <div key={i} className="skeleton h-[104px] w-[300px] shrink-0 rounded-2xl" />)
@@ -197,20 +207,24 @@ function NextSessions({ films, loading }: { films: Film[]; loading: boolean }) {
               <Link viewTransition
                 key={session.id}
                 to={seatsUrl(session.id)}
-                className="group flex w-[300px] shrink-0 snap-start items-center gap-4 rounded-2xl border border-line bg-surface p-3 pr-4 transition hover:border-white/20 hover:bg-elevated"
+                style={{ '--stub': '128px' } as CSSProperties}
+                className="ticket group relative flex w-[316px] shrink-0 snap-start items-stretch bg-elevated transition duration-500 ease-apple hover:-translate-y-0.5 hover:bg-raised"
               >
-                <Backdrop film={film} className="w-28 shrink-0 rounded-lg" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-2xl font-semibold tabular-nums tracking-tight">
+                <Backdrop film={film} className="w-32 shrink-0 self-stretch" />
+                <span className="absolute inset-y-3 left-32 border-l border-dashed border-fg/20" aria-hidden />
+                <div className="min-w-0 flex-1 py-3.5 pr-4 pl-5">
+                  <p className="flex items-baseline gap-2 text-[1.7rem] leading-none font-semibold tabular-nums tracking-tight">
                     {session.time}
-                    {session.date !== today && <span className="ml-2 text-xs font-medium text-muted">amanhã</span>}
+                    {session.date !== today && <span className="serif-accent text-sm font-normal text-brass">amanhã</span>}
                   </p>
-                  <p className="truncate text-sm font-medium">{film.title}</p>
-                  <p className="text-xs text-muted">
+                  <p className="mt-2 truncate text-sm font-medium">{film.title}</p>
+                  <p className="mt-0.5 text-xs text-muted">
                     Sala {session.room} · {session.format}
                   </p>
                 </div>
-                <span className="text-accent opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100">›</span>
+                <span className="absolute top-3 right-3.5 text-accent opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden>
+                  ›
+                </span>
               </Link>
             ))}
       </Rail>
@@ -237,10 +251,10 @@ function FilmCard({ film, onTrailer }: { film: Film; onTrailer: (f: Film) => voi
   if (!next) return null
   return (
     <article className="group">
-      <div className="relative overflow-hidden rounded-2xl ring-1 ring-white/8 transition duration-700 ease-apple group-hover:shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] group-hover:ring-white/20">
+      <div className="relative overflow-hidden rounded-2xl ring-1 ring-fg/8 transition duration-700 ease-apple group-hover:-translate-y-1 group-hover:shadow-[0_34px_70px_-28px_rgb(0_0_0/0.95)] group-hover:ring-accent-soft/30">
         <Link viewTransition to={seatsUrl(next.id)} aria-label={`${film.title}: escolher poltrona`} className="block">
           <Backdrop film={film} className="transition duration-[1200ms] ease-apple group-hover:scale-105" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/20 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-4">
             {film.logo ? (
               <img src={film.logo} alt={film.title} loading="lazy" className="max-h-14 max-w-[60%] object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)]" />
@@ -254,7 +268,7 @@ function FilmCard({ film, onTrailer }: { film: Film; onTrailer: (f: Film) => voi
           <button
             onClick={() => onTrailer(film)}
             aria-label={`Trailer de ${film.title}`}
-            className="absolute right-3 bottom-3 flex h-9 items-center gap-1.5 rounded-full bg-black/55 px-3.5 text-xs font-medium text-white opacity-0 backdrop-blur-md transition group-hover:opacity-100 hover:bg-black/80 focus-visible:opacity-100"
+            className="absolute right-3 bottom-3 flex h-9 items-center gap-1.5 rounded-full bg-ink/60 px-3.5 text-xs font-medium text-fg opacity-0 ring-1 ring-fg/10 backdrop-blur-md transition group-hover:opacity-100 hover:bg-ink/85 focus-visible:opacity-100"
           >
             <PlayIcon /> Trailer
           </button>
@@ -274,7 +288,7 @@ function FilmCard({ film, onTrailer }: { film: Film; onTrailer: (f: Film) => voi
           <Link viewTransition
             key={s.id}
             to={seatsUrl(s.id)}
-            className="rounded-full border border-white/12 px-2.5 py-1 text-xs tabular-nums text-fg/80 transition hover:border-accent hover:text-accent"
+            className="ticket-chip bg-raised px-3 py-1 text-xs tabular-nums text-fg/85 transition hover:bg-accent hover:text-ink"
           >
             {s.date === today ? s.time : `${formatDayMonth(s.date)} ${s.time}`}
           </Link>
@@ -292,13 +306,13 @@ function Upcoming() {
   if (!data || data.length === 0) return null
   return (
     <Section className="pt-20">
-      <SectionTitle eyebrow="Em breve" title="Próximas estreias." />
+      <SectionTitle kicker="em breve" title="Próximas" accent="estreias." />
       <Rail className="mt-6">
         {data.map((film) => (
           <div key={film.id} className="w-[160px] shrink-0 snap-start sm:w-[180px]">
             <Poster film={film} bare className="opacity-90" />
             <p className="mt-3 line-clamp-1 text-sm font-medium">{film.title}</p>
-            {film.releaseDate && <p className="text-xs text-accent">Estreia {formatDayMonth(film.releaseDate)}</p>}
+            {film.releaseDate && <p className="serif-accent mt-0.5 text-sm text-brass">estreia {formatDayMonth(film.releaseDate)}</p>}
           </div>
         ))}
       </Rail>
@@ -373,27 +387,29 @@ function RoomSection() {
   const ref = useRef<HTMLElement>(null)
   useReveal(ref)
   return (
-    <section ref={ref} id="a-sala" className="mt-24 scroll-mt-12 border-y border-line bg-surface py-24">
-      <Section className="grid gap-12 md:grid-cols-[1.1fr_1fr] md:items-center">
+    <section ref={ref} id="a-sala" className="lamp relative mt-24 scroll-mt-12 overflow-hidden bg-surface py-24">
+      <div className="bulbs absolute inset-x-0 top-0 opacity-60" aria-hidden />
+      <SeatRows className="pointer-events-none absolute -bottom-6 left-1/2 w-[min(1100px,140vw)] -translate-x-1/2 opacity-[0.16]" />
+      <Section className="relative grid gap-12 md:grid-cols-[1.1fr_1fr] md:items-center">
         <div>
-          <p data-reveal className="eyebrow">A sala</p>
+          <p data-reveal className="kicker">a sala</p>
           <h2 data-reveal className="headline mt-3 text-4xl sm:text-5xl">
-            Escolha sua poltrona <span className="text-muted">de dentro da sala.</span>
+            Escolha sua poltrona <span className="serif-accent text-accent-soft">de dentro da sala.</span>
           </h2>
           <p data-reveal className="mt-5 max-w-lg text-lg text-fg/70">
             Na hora de comprar, a sala abre em 3D. Marque suas poltronas, sente em qualquer uma e veja a tela exatamente como vai
             ver na sessão.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line shadow-[0_40px_90px_-40px_rgb(0_0_0/0.9)]">
           {[
             ['120', 'poltronas reclináveis de couro'],
             ['13 m', 'de tela, laser 4K'],
             ['64', 'canais de som imersivo'],
             ['1,4 m', 'entre fileiras'],
           ].map(([big, small], i) => (
-            <div key={big} data-reveal={i * 0.08} className="bg-surface p-6 sm:p-8">
-              <p className="headline text-3xl text-fg sm:text-4xl">{big}</p>
+            <div key={big} data-reveal={i * 0.08} className="bg-elevated/90 p-6 sm:p-8">
+              <p className="serif-accent text-4xl text-accent-soft sm:text-5xl">{big}</p>
               <p className="mt-2 text-sm text-muted">{small}</p>
             </div>
           ))}
@@ -411,27 +427,85 @@ function SnackSection() {
       <Section id="bomboniere" className="scroll-mt-16 py-24">
         <div className="grid items-center gap-12 md:grid-cols-2">
           <div>
-            <p data-reveal className="eyebrow">Bomboniere</p>
+            <p data-reveal className="kicker">bomboniere</p>
             <h2 data-reveal className="headline mt-3 text-4xl sm:text-5xl">
-              Pipoca feita na hora. <span className="text-muted">Entregue na sua poltrona.</span>
+              Pipoca feita na hora. <span className="serif-accent text-accent-soft">Entregue na sua poltrona.</span>
             </h2>
             <p data-reveal className="mt-5 text-lg text-fg/70">
               Adicione combos durante a compra do ingresso e pule a fila. A gente leva até você antes do trailer.
             </p>
           </div>
-          <ul data-reveal className="divide-y divide-line rounded-3xl border border-line bg-surface px-7">
-            {SNACKS.filter((s) => ['pipoca-g', 'combo-dupla', 'nachos', 'cha'].includes(s.id)).map((s) => (
-              <li key={s.id} className="flex items-center justify-between py-5">
-                <div>
-                  <p className="font-medium">{s.name}</p>
-                  <p className="text-sm text-muted">{s.description}</p>
-                </div>
-                <span className="tabular-nums text-fg/80">{brl(s.price)}</span>
-              </li>
-            ))}
-          </ul>
+          <div data-reveal className="lamp relative overflow-hidden rounded-3xl border border-line bg-elevated px-7 pt-6 pb-3 shadow-[0_40px_90px_-40px_rgb(0_0_0/0.9)]">
+            <div className="flex items-center justify-between gap-4 border-b border-dashed border-fg/15 pb-4">
+              <p className="eyebrow text-brass">Cardápio da sessão</p>
+              <PopcornBucket className="h-12 w-12 shrink-0" />
+            </div>
+            <ul className="divide-y divide-dashed divide-fg/10">
+              {SNACKS.filter((s) => ['pipoca-g', 'combo-dupla', 'nachos', 'cha'].includes(s.id)).map((s) => (
+                <li key={s.id} className="flex items-end gap-3 py-4">
+                  <div className="min-w-0">
+                    <p className="font-medium">{s.name}</p>
+                    <p className="text-sm text-muted">{s.description}</p>
+                  </div>
+                  <span className="mb-1.5 min-w-6 flex-1 border-b border-dotted border-fg/25" aria-hidden />
+                  <span className="shrink-0 tabular-nums text-accent-soft">{brl(s.price)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </Section>
     </div>
+  )
+}
+
+function SeatRows({ className = '' }: { className?: string }) {
+  const rows = [16, 18, 20]
+  return (
+    <svg viewBox="0 0 1100 170" className={className} aria-hidden>
+      {rows.map((count, r) => {
+        const width = 44 + r * 6
+        const gap = 10 + r * 2
+        const total = count * width + (count - 1) * gap
+        const y = 20 + r * 52
+        return (
+          <g key={r}>
+            {Array.from({ length: count }, (_, i) => {
+              const x = (1100 - total) / 2 + i * (width + gap)
+              return (
+                <g key={i}>
+                  <rect x={x} y={y} width={width} height={34 + r * 4} rx={10} fill="var(--color-velvet)" />
+                  <rect x={x + 4} y={y + 4} width={width - 8} height={10} rx={5} fill="var(--color-velvet-soft)" opacity="0.6" />
+                </g>
+              )
+            })}
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+function PopcornBucket({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden>
+      <g fill="var(--color-fg)">
+        <circle cx="15" cy="15" r="5.5" />
+        <circle cx="22" cy="10.5" r="6" />
+        <circle cx="30" cy="12" r="5.8" />
+        <circle cx="35" cy="17" r="4.8" />
+        <circle cx="25" cy="16" r="5" />
+      </g>
+      <g fill="var(--color-accent-soft)" opacity="0.9">
+        <circle cx="19" cy="13" r="2" />
+        <circle cx="31" cy="10" r="1.8" />
+      </g>
+      <path d="M11 18h26l-3.2 25.2a2 2 0 0 1-2 1.8H16.2a2 2 0 0 1-2-1.8Z" fill="var(--color-fg)" />
+      <g fill="var(--color-velvet)">
+        <path d="M13.6 18h4.6l1.3 27h-3.3a2 2 0 0 1-2-1.8Z" />
+        <path d="M22.3 18h4.4l-.4 27h-3.6Z" />
+        <path d="M30.6 18h4.8l-2.6 25.2a2 2 0 0 1-2 1.8h-1.7Z" />
+      </g>
+    </svg>
   )
 }

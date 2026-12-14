@@ -54,7 +54,7 @@ export function StepNav({ step, sessionId, dark = false }: { step: StepSlug; ses
         const active = i === index
         const reachable = i === 0 || hasSeats
         const cls = `rounded-full px-2.5 py-1 transition ${
-          active ? 'bg-fg text-black' : done ? 'text-fg/80 hover:text-fg' : dark ? 'text-white/35' : 'text-subtle'
+          active ? 'bg-fg text-ink' : done ? 'text-fg/80 hover:text-fg' : dark ? 'text-white/35' : 'text-subtle'
         }`
         return (
           <li key={s.slug} className="flex items-center gap-1 sm:gap-2">

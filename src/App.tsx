@@ -53,7 +53,7 @@ function RouteError() {
       </h1>
       <p className="max-w-md text-muted">Sua compra continua salva. Tente de novo em alguns segundos.</p>
       <div className="flex gap-3">
-        <button onClick={() => location.reload()} className="h-11 rounded-full bg-accent px-6 font-medium text-black transition hover:brightness-110">
+        <button onClick={() => location.reload()} className="h-11 rounded-full bg-accent px-6 font-medium text-ink transition hover:brightness-110">
           Tentar de novo
         </button>
         <a href={BASE_URL} className="flex h-11 items-center rounded-full border border-white/15 px-6 text-fg transition hover:border-white/40">

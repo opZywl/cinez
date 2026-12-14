@@ -41,7 +41,7 @@ export function AccountButton({ compact = false }: { compact?: boolean }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Conta de ${user.name}`}
-        className="grid h-7 w-7 place-items-center rounded-full bg-accent text-[0.68rem] font-bold text-black ring-2 ring-transparent transition hover:ring-white/20"
+        className="grid h-7 w-7 place-items-center rounded-full bg-accent text-[0.68rem] font-bold text-ink ring-2 ring-transparent transition hover:ring-white/20"
       >
         {initials(user.name)}
       </button>

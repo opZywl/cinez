@@ -4,9 +4,10 @@ import { Link } from 'react-router'
 const base =
   'inline-flex items-center justify-center gap-2 rounded-full font-medium transition duration-300 ease-apple disabled:pointer-events-none disabled:opacity-35 active:scale-[0.97]'
 const variants = {
-  primary: 'bg-fg text-black hover:bg-white',
-  accent: 'bg-accent text-black hover:bg-accent-soft',
-  ghost: 'border border-white/15 text-fg hover:border-white/35 hover:bg-white/5',
+  primary: 'bg-fg text-ink hover:bg-white',
+  accent: 'bg-accent text-ink shadow-[0_10px_30px_-12px_rgb(242_178_76/0.55)] hover:bg-accent-soft',
+  velvet: 'bg-velvet text-fg hover:bg-velvet-soft',
+  ghost: 'border border-fg/15 text-fg hover:border-fg/35 hover:bg-fg/5',
   link: 'text-accent hover:underline underline-offset-4',
 }
 const sizes = { sm: 'h-9 px-4 text-sm', md: 'h-11 px-6 text-[0.95rem]', lg: 'h-13 px-8 text-base' }
@@ -55,7 +56,7 @@ export function Logo({ className = '' }: { className?: string }) {
         <circle cx="12" cy="12" r="2.8" fill="var(--color-accent)" />
       </svg>
       <span>
-        Cine<span className="text-accent">z</span>
+        Cine<span className="serif-accent pl-px pr-0.5 text-[1.12em] text-accent">z</span>
       </span>
     </span>
   )

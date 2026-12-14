@@ -42,7 +42,7 @@ export function Nav() {
           <AccountButton />
           <Link viewTransition
             to="/#em-cartaz"
-            className="rounded-full bg-fg px-3.5 py-1 text-[0.78rem] font-medium text-black transition hover:bg-white"
+            className="rounded-full bg-accent px-3.5 py-1 text-[0.78rem] font-medium text-ink transition hover:bg-accent-soft"
           >
             Ingressos
           </Link>
@@ -54,19 +54,21 @@ export function Nav() {
 
 export function Footer() {
   return (
-    <footer className="border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-14 text-sm text-muted sm:grid-cols-[1.4fr_1fr_1fr] sm:px-8">
+    <footer className="lamp relative bg-surface">
+      <div className="bulbs absolute inset-x-0 top-0 opacity-70" aria-hidden />
+      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-16 text-sm text-muted sm:grid-cols-[1.4fr_1fr_1fr] sm:px-8">
         <div className="space-y-3">
           <Logo className="text-fg" />
           <p className="max-w-xs leading-relaxed">{CINEMA.tagline} Três salas, poltronas reclináveis e projeção a laser.</p>
+          <p className="kicker pt-2 text-[1.05rem]">Até a próxima sessão.</p>
         </div>
         <div className="space-y-2">
-          <p className="font-medium text-fg">Visite</p>
+          <p className="eyebrow text-brass">Visite</p>
           <p>{CINEMA.address}</p>
           <p>{CINEMA.hours}</p>
         </div>
         <div className="space-y-2">
-          <p className="font-medium text-fg">Projeto</p>
+          <p className="eyebrow text-brass">Projeto</p>
           <p>Cinema fictício criado por {SITE.author.name} para portfólio. Nenhuma compra é real.</p>
           <p className="text-xs leading-relaxed text-subtle">
             Dados e imagens de filmes fornecidos pelo TMDB. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.

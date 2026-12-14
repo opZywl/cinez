@@ -129,7 +129,7 @@ export default function SeatsPage() {
             <div className="flex items-center gap-4">
               <div
                 className={`grid h-12 w-12 place-items-center rounded-2xl text-sm font-bold ${
-                  seats.includes(seat.id) ? 'bg-accent text-black' : 'bg-white/10 text-fg'
+                  seats.includes(seat.id) ? 'bg-accent text-ink' : 'bg-white/10 text-fg'
                 }`}
               >
                 {seat.id}
@@ -237,7 +237,7 @@ function SessionPicker({ film, session, onChange }: { film: Film; session: Sessi
               disabled={past}
               onClick={() => onChange(s.id)}
               className={`rounded-full px-3 py-1 text-sm tabular-nums transition disabled:opacity-25 ${
-                active ? 'bg-fg text-black' : 'text-fg/75 hover:text-fg'
+                active ? 'bg-fg text-ink' : 'text-fg/75 hover:text-fg'
               }`}
             >
               {s.time}
@@ -316,7 +316,7 @@ function Toggle({ active, onClick, icon, children }: { active: boolean; onClick:
       onClick={onClick}
       aria-pressed={active}
       className={`flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-medium transition ${
-        active ? 'border-accent bg-accent text-black' : 'glass border-line text-fg/85 hover:border-white/30'
+        active ? 'border-accent bg-accent text-ink' : 'glass border-line text-fg/85 hover:border-white/30'
       }`}
     >
       {icon}
