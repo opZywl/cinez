@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Play, Star, X } from 'lucide-react'
 import { Link } from 'react-router'
-import { nextDays, nextSession, sessionsFor, type Film } from '../data/catalog'
+import { sessionLabel, type Film } from '../data/catalog'
+import { useFilmSessions } from '../data/program'
 import { dayLabel, dayNumber, formatDuration, isPast } from '../lib/format'
 import { Poster } from './Poster'
 import { RatingBadge } from './RatingBadge'
@@ -21,7 +22,7 @@ export function FilmMeta({ film, compact = false }: { film: Film; compact?: bool
 
 export function DayPicker({ value, onSelect, days }: { value: string; onSelect: (day: string) => void; days: string[] }) {
   return (
-    <div className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1.5 [scrollbar-width:thin]" role="group" aria-label="Dia da sessão">
+    <div className="flex min-w-0 gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1.5 [scrollbar-width:thin]" role="group" aria-label="Dia da sessão">
       {days.map((day) => (
         <button
           key={day}
@@ -42,16 +43,18 @@ interface DetailsProps {
   date?: string
   trailer?: boolean
   inRoom?: boolean
+  cinemaId?: string
   onClose: () => void
 }
 
-export function FilmDetails({ film, date, trailer, inRoom, onClose }: DetailsProps) {
+export function FilmDetails({ film, date, trailer, inRoom, cinemaId, onClose }: DetailsProps) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const days = nextDays(7).filter((d) => sessionsFor(film, d).some((s) => !isPast(s.date, s.time)))
-  const [day, setDay] = useState(date && days.includes(date) ? date : nextSession(film)?.date ?? days[0])
+  const program = useFilmSessions(film, cinemaId)
+  const [picked, setDay] = useState(date)
+  const day = picked && program.days.includes(picked) ? picked : program.days[0]
   const [watching, setWatching] = useState(trailer)
   const scene = film.backdropHd ?? film.screen
-  const times = sessionsFor(film, day).filter((s) => !isPast(s.date, s.time))
+  const times = day ? program.on(day).filter((s) => !isPast(s.date, s.time)) : []
 
   useEffect(() => {
     dialog.current?.showModal()
@@ -99,15 +102,21 @@ export function FilmDetails({ film, date, trailer, inRoom, onClose }: DetailsPro
           {!inRoom && (
             <div className="mt-7 border-t border-line pt-6">
               <h3 className="mb-4 text-lg font-semibold">Escolha sua sessão</h3>
-              <DayPicker days={days} value={day} onSelect={setDay} />
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {times.map((s) => (
-                  <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} className="group rounded-xl border border-line bg-raised p-3 transition hover:border-accent/60 hover:bg-accent/10">
-                    <span className="flex items-center justify-between text-lg font-semibold text-accent">{s.time}<ArrowUpRight size={16} /></span>
-                    <span className="text-xs text-muted">Sala {s.room} · {s.format}</span>
-                  </Link>
-                ))}
-              </div>
+              {day ? (
+                <>
+                  <DayPicker days={program.days} value={day} onSelect={setDay} />
+                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {times.map((s) => (
+                      <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} className="group min-w-0 rounded-xl border border-line bg-raised p-3 transition hover:border-accent/60 hover:bg-accent/10">
+                        <span className="flex items-center justify-between text-lg font-semibold text-accent">{s.time}<ArrowUpRight size={16} /></span>
+                        <span className="block text-xs text-muted">{sessionLabel(s)}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted">Sem próximas sessões deste filme por aqui.</p>
+              )}
             </div>
           )}
         </div>

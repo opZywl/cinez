@@ -125,7 +125,8 @@
   .marquee-info :is(a,button.min-h-12) { padding-inline: clamp(12px, 4vw, 24px); font-size: .88rem; }
   .marquee-info { width: 96%; }
   .marquee-poster { --step: .79; }
-  .marquee-tag { font-size: .63rem; }
+  .marquee-tag { font-size: .63rem; gap: .6rem; }
+  .marquee-tag::after, .marquee-tag::before { width: 1.4rem; }
 }
 @media (max-height: 740px) and (min-width: 761px) {
   .marquee { padding: 94px 0 40px; --poster: clamp(150px, 25svh, 188px); }

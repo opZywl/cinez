@@ -158,11 +158,11 @@ async function fetchFilm(id: string): Promise<Film> {
 
 const LOCAL: NowPlaying = { source: 'local', films: LOCAL_FILMS }
 
-export function useNowPlaying() {
+export function useNowPlaying(enabled = true) {
   const q = useQuery({
     queryKey: ['now-playing'],
     queryFn: fetchNowPlaying,
-    enabled: BASE_URL === '/',
+    enabled: enabled && BASE_URL === '/',
     // Mostra o catálogo local na hora; troca pelo TMDB quando responder.
     placeholderData: LOCAL,
     retry: 1,

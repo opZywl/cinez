@@ -34,8 +34,9 @@ As capturas usam o catálogo de demonstração, com seis filmes fictícios. Os [
 
 ## Funcionalidades
 
-- Filmes em cartaz e próximas estreias no Brasil via TMDB (pt-BR), com fallback para um catálogo de demonstração.
-- Sessões, salas e ocupação geradas de forma determinística por filme e horário.
+- Programação real de cinco cinemas de Campinas e Hortolândia (Cinemark Iguatemi, Kinoplex Dom Pedro, Cinesystem Hortolândia, Cine Araújo Bandeiras e Cinépolis Campinas Shopping) via API de conteúdo do Ingresso.com: filmes, horários, salas, formatos e preços, com link para a compra de verdade.
+- Sala de demonstração com filmes em cartaz e próximas estreias no Brasil via TMDB (pt-BR), com fallback para um catálogo próprio. Ali, sessões e salas são geradas de forma determinística por filme e horário.
+- A ocupação das poltronas e a compra são simuladas em todos os cinemas. Nenhuma cobrança é feita.
 - Programação por filme ou horário e seleção de até oito poltronas por compra.
 - Sala 3D com zoom, numeração e vista em primeira pessoa. O mapa 2D também funciona em navegadores sem WebGL.
 - Fluxo **Poltronas → Bomboniere → Pagamento → Ingresso**, com carrinho persistido na sessão.
@@ -55,6 +56,7 @@ As capturas usam o catálogo de demonstração, com seis filmes fictícios. Os [
 - **Qualidade adaptativa**: `PerformanceMonitor` + `AdaptiveDpr` baixam a resolução se o FPS cair.
 - **Code splitting**: a home não baixa o three.js; o 3D só carrega ao entrar na sala.
 - **Token protegido**: a API do TMDB é chamada por um proxy (Vite em dev, função Edge na Vercel), então a chave nunca vai para o navegador.
+- **Programação enxuta**: a função Edge do Ingresso.com só atende os cinemas liberados e reduz a programação de até 1,7 MB para poucos KB por cinema, com cache de 5 minutos na borda.
 
 ## Stack
 

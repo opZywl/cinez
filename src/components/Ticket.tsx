@@ -5,10 +5,15 @@ import { brl, formatDayMonth } from '../lib/format'
 import type { SavedTicket } from '../store/account'
 import { Logo } from './ui'
 
+const roomShort = (room: number | string) => {
+  const name = String(room).replace(/^sala\s*/i, '').split(/\s+-\s+/)[0]
+  return /^\d$/.test(name) ? name.padStart(2, '0') : name
+}
+
 export function Ticket({ ticket }: { ticket: SavedTicket }) {
-  const { filmTitle, poster, date, time, room, sessionId, seats, code, total } = ticket
+  const { filmTitle, poster, date, time, room, sessionId, seats, code, total, cinema } = ticket
   const [qr, setQr] = useState<string>()
-  const format = getSession(sessionId)?.format
+  const format = ticket.format ?? getSession(sessionId)?.format
   useEffect(() => {
     let active = true
     QRCode.toDataURL(`CINEZ:${code}:${sessionId}:${seats.join(',')}`, {
@@ -36,13 +41,13 @@ export function Ticket({ ticket }: { ticket: SavedTicket }) {
             {poster && <img alt="" src={poster} className="w-14 shrink-0 rounded-md shadow-md sm:w-16" width={64} height={96} onError={(e) => { e.currentTarget.hidden = true }} />}
             <div>
               <h2 className="headline text-[1.55rem] leading-[1.12] font-semibold wrap-anywhere sm:text-3xl">{filmTitle}</h2>
-              <p className="mt-2 text-sm text-[#6f5042]">{format}</p>
+              <p className="mt-2 text-sm text-[#6f5042]">{[cinema, format].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
           <dl className="mt-5 grid grid-cols-[1.15fr_1fr_auto] gap-y-3 border-t border-[#95582d]/25 pt-4">
             {field('Data', formatDayMonth(date))}
             {field('Hora', time)}
-            {field('Sala', String(room).padStart(2, '0'))}
+            {field('Sala', roomShort(room))}
             <div className="col-span-3">
               {field(seats.length === 1 ? 'Poltrona' : 'Poltronas', seats.join(' · '))}
             </div>

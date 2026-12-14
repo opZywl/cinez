@@ -1,11 +1,14 @@
-import { useRef, useState } from 'react'
-import { ArrowRight, Armchair, ChevronLeft, ChevronRight, Clock3, LayoutGrid, Play, Popcorn, X } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { ArrowRight, ArrowUpRight, Armchair, ChevronLeft, ChevronRight, Clock3, LayoutGrid, MapPin, Play, Popcorn, X } from 'lucide-react'
 import { Link } from 'react-router'
-import { SNACKS, nextDays, sessionsFor, type Film } from '../data/catalog'
-import { useNowPlaying, useUpcoming } from '../data/tmdb'
+import { SNACKS, sessionLabel, sessionTag, type Film } from '../data/catalog'
+import type { Cinema } from '../data/cinemas'
+import { AVAILABLE_CINEMAS, DEMO_CINEMA, useProgram, type Program } from '../data/program'
+import { useUpcoming } from '../data/tmdb'
 import { BASE_URL } from '../lib/base'
 import { brl, formatDayMonth, formatDuration, isPast } from '../lib/format'
 import { useReveal } from '../lib/useReveal'
+import { useCinemaStore } from '../store/cinema'
 import { Marquee } from '../components/Marquee'
 import { DayPicker, FilmDetails } from '../components/FilmDetails'
 import { Poster } from '../components/Poster'
@@ -18,50 +21,111 @@ interface Selection {
 }
 
 export default function Home() {
-  const { data } = useNowPlaying()
+  const program = useProgram()
   const [selection, setSelection] = useState<Selection>()
-  const films = data?.films ?? []
+  const { cinema, films } = program
   return (
     <>
-      {!!films.length && <Marquee key={data?.source} films={films} onSelect={(film, trailer) => setSelection({ film, trailer })} />}
-      <Schedule films={films} onSelect={setSelection} />
+      <Marquee
+        key={`${cinema.id}-${program.source}`}
+        films={films.slice(0, 12)}
+        status={program.status}
+        place={cinema.id === DEMO_CINEMA.id ? undefined : cinema.name}
+        onSelect={(film, trailer) => setSelection({ film, trailer })}
+      />
+      <Schedule program={program} onSelect={setSelection} />
       <Upcoming films={films} />
       <Experience />
-      {selection && <FilmDetails {...selection} onClose={() => setSelection(undefined)} />}
+      {selection && <FilmDetails {...selection} cinemaId={cinema.id} onClose={() => setSelection(undefined)} />}
     </>
   )
 }
 
-function Schedule({ films, onSelect }: { films: Film[]; onSelect: (s: Selection) => void }) {
+function CinemaPicker({ current }: { current: Cinema }) {
+  const setCinema = useCinemaStore((s) => s.setCinema)
+  if (AVAILABLE_CINEMAS.length < 2) return null
+  return (
+    <div className="mt-8">
+      <div role="group" aria-label="Cinema" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+        {AVAILABLE_CINEMAS.map((c) => (
+          <button
+            key={c.id}
+            aria-pressed={c.id === current.id}
+            onClick={() => setCinema(c.id)}
+            className="group flex shrink-0 flex-col items-start rounded-2xl border border-line bg-surface px-4 py-2.5 text-left transition hover:border-fg/30 aria-pressed:border-accent/70 aria-pressed:bg-accent/10"
+          >
+            <span className="text-[11px] font-semibold tracking-[.12em] text-subtle uppercase group-aria-pressed:text-accent">{c.chain}</span>
+            <span className="text-sm font-medium">{c.place}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 flex min-w-0 items-center gap-2 text-sm text-muted">
+        <MapPin size={15} className="shrink-0 text-accent" />
+        <span className="truncate">{current.name} · {current.address}</span>
+        {current.url && (
+          <a href={current.url} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 text-accent hover:underline">
+            Ingresso.com <ArrowUpRight size={14} />
+          </a>
+        )}
+      </p>
+    </div>
+  )
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return <div role="status" className="mt-9 flex flex-col items-center gap-5 rounded-3xl border border-line bg-surface/50 px-5 py-14 text-center text-muted">{children}</div>
+}
+
+function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selection) => void }) {
   const [selected, setSelected] = useState('')
   const [byTime, setByTime] = useState(false)
-  const days = nextDays(7)
+  const setCinema = useCinemaStore((s) => s.setCinema)
+  const { cinema, days, films, status } = program
   const day = days.includes(selected) ? selected : days[0]
-  const program = films.map((film) => ({
-    film, times: sessionsFor(film, day).filter((s) => !isPast(s.date, s.time)),
-  }))
-  const sessions = program.flatMap(({ film, times }) => times.map((s) => ({ film, ...s })))
-    .sort((a, b) => a.time.localeCompare(b.time))
+  const all = day ? program.sessionsOn(day) : []
+  const next = all.filter((s) => !isPast(s.date, s.time))
+  const filmById = new Map(films.map((f) => [f.id, f]))
+  const lineup = films
+    .filter((film) => all.some((s) => s.filmId === film.id))
+    .map((film) => ({ film, times: next.filter((s) => s.filmId === film.id) }))
+  const sessions = next.flatMap((s) => {
+    const film = filmById.get(s.filmId)
+    return film ? [{ ...s, film }] : []
+  })
+  let content: ReactNode
+  if (status === 'loading') content = <Notice>Carregando a programação do {cinema.name}…</Notice>
+  else if (status === 'error') {
+    content = (
+      <Notice>
+        <p>Não conseguimos carregar a programação do {cinema.name} agora.</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button variant="accent" onClick={program.retry}>Tentar de novo</Button>
+          <Button variant="ghost" onClick={() => setCinema(DEMO_CINEMA.id)}>Ver sala de demonstração</Button>
+        </div>
+      </Notice>
+    )
+  } else if (!day) content = <Notice>Nenhuma sessão programada no {cinema.name} por enquanto.</Notice>
   return (
     <Section id="em-cartaz" className="scroll-mt-16 pt-16 pb-20 md:pt-20 md:pb-28">
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-        <div>
+        <div className="shrink-0">
           <h2 className="headline text-4xl sm:text-5xl">Programação</h2>
           <div className="mt-5 flex gap-5 text-sm font-medium text-subtle">
             <button onClick={() => setByTime(false)} aria-pressed={!byTime} className="flex items-center gap-2 hover:text-fg aria-pressed:text-accent"><LayoutGrid size={16} />Por filme</button>
             <button onClick={() => setByTime(true)} aria-pressed={byTime} className="flex items-center gap-2 hover:text-fg aria-pressed:text-accent"><Clock3 size={16} />Por horário</button>
           </div>
         </div>
-        <DayPicker value={day} onSelect={setSelected} days={days} />
+        {day && <DayPicker value={day} onSelect={setSelected} days={days} />}
       </div>
-      {byTime ? (
+      <CinemaPicker current={cinema} />
+      {content ?? (byTime ? (
         <div className="mt-9 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {sessions.map((s) => (
             <Link viewTransition key={s.id} to={`/compra/${s.id}/assentos`} className="group ticket flex items-center gap-4 rounded-2xl bg-surface pr-4 transition [--stub:70px] hover:bg-raised">
               <Poster film={s.film} bare sizes="70px" className="w-[70px] shrink-0 rounded-none" />
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-medium">{s.film.title}</h3>
-                <p className="mt-1 text-xs text-muted">Sala {s.room} · {s.format}</p>
+                <p className="mt-1 truncate text-xs text-muted">{sessionLabel(s)}</p>
               </div>
               <span className="text-xl font-semibold tracking-tight text-accent tabular-nums">{s.time}</span>
             </Link>
@@ -70,7 +134,7 @@ function Schedule({ films, onSelect }: { films: Film[]; onSelect: (s: Selection)
         </div>
       ) : (
         <div className="mt-9 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-6 xl:gap-x-5">
-          {program.map(({ film, times }) => (
+          {lineup.map(({ film, times }) => (
             <article key={film.id} className="min-w-0">
               <div className="relative">
                 <button aria-label={`Sobre ${film.title}`} className="group block w-full" onClick={() => onSelect({ film, date: day })}>
@@ -88,10 +152,11 @@ function Schedule({ films, onSelect }: { films: Film[]; onSelect: (s: Selection)
               <p className="mt-0.5 truncate text-[13px] text-subtle">{[film.genres[0], film.duration && formatDuration(film.duration)].filter(Boolean).join(' · ') || 'Em cartaz'}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {times.map((s) => (
-                  <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} title={`Sala ${s.room} · ${s.format}`}
-                    aria-label={`${film.title} às ${s.time}, sala ${s.room}, ${s.format}`}
-                    className="rounded-lg border border-line bg-elevated px-2.5 py-1.5 text-[13px] font-medium text-accent-soft tabular-nums transition hover:bg-accent hover:text-ink">
+                  <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} title={sessionLabel(s)}
+                    aria-label={`${film.title} às ${s.time}, ${sessionLabel(s)}`}
+                    className="flex flex-col items-center rounded-lg border border-line bg-elevated px-2.5 py-1 text-[13px] leading-tight font-medium text-accent-soft tabular-nums transition hover:bg-accent hover:text-ink">
                     {s.time}
+                    <span className="text-[9.5px] font-semibold tracking-wide opacity-65">{sessionTag(s)}</span>
                   </Link>
                 ))}
                 {!times.length && <button className="flex items-center gap-1 py-1.5 text-sm text-accent hover:underline" onClick={() => onSelect({ film })}>Outros dias <ArrowRight size={14} /></button>}
@@ -99,15 +164,17 @@ function Schedule({ films, onSelect }: { films: Film[]; onSelect: (s: Selection)
             </article>
           ))}
         </div>
-      )}
+      ))}
     </Section>
   )
 }
 
+const sameTitle = (a: Film, b: Film) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }) === 0
+
 function Upcoming({ films }: { films: Film[] }) {
   const { data } = useUpcoming()
   const ref = useRef<HTMLDivElement>(null)
-  const next = data?.filter((f) => !films.some((playing) => playing.id === f.id))
+  const next = data?.filter((f) => !films.some((playing) => playing.id === f.id || sameTitle(playing, f)))
   if (!next?.length) return null
   const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * .8, behavior: 'smooth' })
   return (

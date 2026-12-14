@@ -9,6 +9,8 @@ import './marquee.css'
 
 interface Props {
   films: Film[]
+  status?: 'loading' | 'ready' | 'error'
+  place?: string
   onSelect: (film: Film, trailer?: boolean) => void
 }
 
@@ -16,14 +18,40 @@ function wrap(index: number, count: number) {
   return ((index % count) + count) % count
 }
 
-export function Marquee({ films, onSelect }: Props) {
+const EMPTY = {
+  loading: 'Carregando os filmes em cartaz…',
+  error: 'Não conseguimos carregar os filmes agora.',
+  ready: 'Nenhum filme em cartaz no momento.',
+}
+
+export function Marquee({ films, status = 'ready', place, onSelect }: Props) {
   const [index, setIndex] = useState(0)
   const start = useRef<number | null>(null)
   const drag = useRef(false)
   const count = films.length
-  const current = wrap(index, count)
+  const current = count ? wrap(index, count) : 0
   const active = films[current]
   const move = (delta: number) => setIndex(wrap(current + delta, count))
+  const heading = (
+    <>
+      <img className="marquee-room" src={`${BASE_URL}sala.webp`} alt="" fetchPriority="high" />
+      <div className="enter">
+        <p className="marquee-tag">{place ? `Em cartaz no ${place}` : 'Em cartaz'}</p>
+        <h1 className="headline mt-3 text-balance">Hoje é dia de <em className="serif-accent text-accent">cinema.</em></h1>
+      </div>
+    </>
+  )
+
+  if (!active) {
+    return (
+      <section className="marquee" aria-label="Filmes em destaque" aria-busy={status === 'loading'}>
+        {heading}
+        <div className="marquee-stage grid place-items-center">
+          <p role="status" className="text-sm text-muted">{EMPTY[status]}</p>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section
@@ -37,11 +65,7 @@ export function Marquee({ films, onSelect }: Props) {
         }
       }}
     >
-      <img className="marquee-room" src={`${BASE_URL}sala.webp`} alt="" fetchPriority="high" />
-      <div className="enter">
-        <p className="marquee-tag">Em cartaz</p>
-        <h1 className="headline mt-3 text-balance">Hoje é dia de <em className="serif-accent text-accent">cinema.</em></h1>
-      </div>
+      {heading}
       <div className="marquee-stage enter-1">
         <div
           className="absolute inset-0 touch-pan-y select-none"

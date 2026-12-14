@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { Armchair, ArrowRight, Box, ChevronDown, Eye, Grid3X3, Hash, Info, Minus, Plus, RotateCcw } from 'lucide-react'
-import { MAX_SEATS, TICKET_PRICES, nextDays, sessionsFor, type Film, type Session } from '../data/catalog'
+import { MAX_SEATS, sessionLabel, sessionTag, ticketPrices, type Film, type Session } from '../data/catalog'
+import { cinemaById, useFilmSessions } from '../data/program'
 import { brl, dayLabel, dayNumber, isPast } from '../lib/format'
 import { CheckoutHeader, PageLoader } from '../components/Checkout'
 import { useCheckout } from '../lib/useCheckout'
@@ -40,6 +41,7 @@ export default function SeatsPage() {
   if (ctx.status === 'invalid') return <Navigate to="/" replace />
   if (ctx.status === 'loading') return <PageLoader label="Abrindo a sala…" />
   const { film, session } = ctx
+  const cinema = cinemaById(session.cinemaId)
 
   const flash = (msg: string) => {
     setToast(msg)
@@ -67,7 +69,7 @@ export default function SeatsPage() {
                 <span className="max-w-[54vw] truncate text-sm font-semibold sm:max-w-[250px] sm:text-base">{film.title}</span>
                 <Info className="text-subtle group-hover:text-accent" size={14} />
               </span>
-              <span className="block text-xs text-muted">Sala {session.room} · {session.format}</span>
+              <span className="block max-w-[80vw] truncate text-xs text-muted sm:max-w-[340px]">{[cinema?.name, sessionLabel(session)].filter(Boolean).join(' · ')}</span>
             </span>
           </button>
           <SessionPicker film={film} session={session} onChange={(id) => navigate(`/compra/${id}/assentos`, { replace: true })} />
@@ -161,7 +163,7 @@ export default function SeatsPage() {
                       ))}
                     </div>
                     <div className="mr-auto text-xs text-muted md:mr-0">
-                      A partir de <span className="block text-base font-semibold text-fg tabular-nums">{brl(seats.length * TICKET_PRICES.meia)}</span>
+                      A partir de <span className="block text-base font-semibold text-fg tabular-nums">{brl(seats.length * ticketPrices(session).meia)}</span>
                     </div>
                   </>
                 )}
@@ -171,21 +173,23 @@ export default function SeatsPage() {
           )}
         </div>
       </div>
-      {infoOpen && <FilmDetails film={film} inRoom onClose={() => setInfoOpen(false)} />}
+      {infoOpen && <FilmDetails film={film} inRoom cinemaId={session.cinemaId} onClose={() => setInfoOpen(false)} />}
     </div>
   )
 }
 
 function SessionPicker({ film, session, onChange }: { film: Film; session: Session; onChange: (id: string) => void }) {
-  const days = nextDays(7).filter((d) => sessionsFor(film, d).some((s) => !isPast(s.date, s.time)))
+  const program = useFilmSessions(film, session.cinemaId)
+  const day = program.dayOf(session)
+  const days = program.days.includes(day) ? program.days : [...program.days, day].sort()
   return (
     <div className="flex min-w-0 items-center gap-2 max-lg:order-last max-lg:w-full max-lg:justify-center">
       <label className="relative">
         <span className="sr-only">Dia</span>
         <select
-          value={session.date}
+          value={day}
           onChange={(e) => {
-            const first = sessionsFor(film, e.target.value).find((s) => !isPast(s.date, s.time))
+            const first = program.on(e.target.value).find((s) => !isPast(s.date, s.time))
             if (first) onChange(first.id)
           }}
           className="h-9 appearance-none rounded-lg border border-line bg-elevated pr-6 pl-2 text-xs focus:border-accent sm:pr-8 sm:pl-4 sm:text-sm"
@@ -195,10 +199,11 @@ function SessionPicker({ film, session, onChange }: { film: Film; session: Sessi
         <ChevronDown size={14} className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-muted" />
       </label>
       <div className="flex min-w-0 gap-1 overflow-x-auto p-1 text-xs tabular-nums sm:text-sm" role="group" aria-label="Horário">
-        {sessionsFor(film, session.date).map((s) => (
-          <button key={s.id} aria-pressed={s.id === session.id} disabled={isPast(s.date, s.time)} onClick={() => onChange(s.id)}
-            className="h-9 rounded-lg px-2 text-muted transition hover:bg-raised disabled:opacity-35 aria-pressed:bg-accent/15 aria-pressed:font-semibold aria-pressed:text-accent sm:px-4">
-            {s.time}
+        {program.on(day).map((s) => (
+          <button key={s.id} aria-pressed={s.id === session.id} disabled={isPast(s.date, s.time)} onClick={() => onChange(s.id)} title={sessionLabel(s)}
+            aria-label={`${s.time}, ${sessionLabel(s)}`}
+            className="flex h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-muted transition hover:bg-raised disabled:opacity-35 aria-pressed:bg-accent/15 aria-pressed:font-semibold aria-pressed:text-accent sm:px-3">
+            {s.time}<span className="text-[9.5px] font-semibold tracking-wide opacity-65">{sessionTag(s)}</span>
           </button>
         ))}
       </div>

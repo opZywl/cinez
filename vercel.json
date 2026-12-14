@@ -6,8 +6,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/tmdb/:path*", "destination": "/api/tmdb?__path=:path*" },
+    { "source": "/api/ingresso/:path*", "destination": "/api/ingresso?__path=:path*" },
     { "source": "/tmdb-img/:path*", "destination": "https://image.tmdb.org/:path*" },
-    { "source": "/((?!api/|tmdb-img/).*)", "destination": "/index.html" }
+    { "source": "/ingresso-img/:path*", "destination": "https://ingresso-a.akamaihd.net/:path*" },
+    { "source": "/((?!api/|tmdb-img/|ingresso-img/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

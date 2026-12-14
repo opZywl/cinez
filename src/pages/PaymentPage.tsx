@@ -6,7 +6,8 @@ import { CheckoutShell, PageLoader } from '../components/Checkout'
 import { useCheckout } from '../lib/useCheckout'
 import { useAccount } from '../store/account'
 import { Button, Stepper } from '../components/ui'
-import { TICKET_PRICES } from '../data/catalog'
+import { ticketPrices, type TicketKind } from '../data/catalog'
+import { cinemaById } from '../data/program'
 import { lineItems, totalOf, useBooking } from '../store/booking'
 
 const METHODS = [
@@ -31,7 +32,8 @@ export default function PaymentPage() {
   if (!state.seats.length || state.sessionId !== session.id) return <Navigate to={`/compra/${session.id}/assentos`} replace />
   if (state.bookingCode && !paying) return <Navigate to={`/compra/${session.id}/confirmado`} replace />
 
-  const total = totalOf(lineItems(state))
+  const prices = ticketPrices(session)
+  const total = totalOf(lineItems(state, prices))
   const pay = () => {
     if (!user || paying) return
     setPaying(true)
@@ -50,6 +52,8 @@ export default function PaymentPage() {
         date: session.date,
         time: session.time,
         room: session.room,
+        format: session.format,
+        cinema: cinemaById(session.cinemaId)?.name,
         seats: state.seats,
         total,
         purchasedAt: new Date().toISOString(),
@@ -78,7 +82,7 @@ export default function PaymentPage() {
     >
       <fieldset disabled={paying}>
         <legend className="eyebrow mb-4">Ingressos · {state.seats.length} {state.seats.length === 1 ? 'poltrona' : 'poltronas'}</legend>
-        <TicketTypes />
+        <TicketTypes prices={prices} />
       </fieldset>
       <fieldset className="mt-9 grid gap-2.5" disabled={paying}>
         <legend className="eyebrow mb-4">Forma de pagamento</legend>
@@ -104,11 +108,11 @@ export default function PaymentPage() {
   )
 }
 
-function TicketTypes() {
+function TicketTypes({ prices }: { prices: Record<TicketKind, number> }) {
   const { seats, meia, setMeia } = useBooking()
   const rows = [
-    { label: 'Inteira', hint: 'Ingresso padrão', price: TICKET_PRICES.inteira, value: seats.length - meia, set: (n: number) => setMeia(seats.length - n) },
-    { label: 'Meia-entrada', hint: 'Apresente o comprovante na entrada', price: TICKET_PRICES.meia, value: meia, set: setMeia },
+    { label: 'Inteira', hint: 'Ingresso padrão', price: prices.inteira, value: seats.length - meia, set: (n: number) => setMeia(seats.length - n) },
+    { label: 'Meia-entrada', hint: 'Apresente o comprovante na entrada', price: prices.meia, value: meia, set: setMeia },
   ]
   return (
     <ul className="panel divide-y divide-line px-4 sm:px-6">

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, Check, Film as FilmIcon, Ticket } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Check, Film as FilmIcon, Ticket } from 'lucide-react'
 import { Link } from 'react-router'
-import type { Film, Session } from '../data/catalog'
+import { sessionLabel, ticketPrices, type Film, type Session } from '../data/catalog'
+import { cinemaById } from '../data/program'
 import { AccountButton } from './Account'
 import { brl, formatDateShort } from '../lib/format'
 import { lineItems, totalOf, useBooking } from '../store/booking'
@@ -64,7 +65,8 @@ export function CheckoutHeader({ step, sessionId }: { step: StepSlug; sessionId:
 
 function Summary({ film, session, children }: { film: Film; session: Session; children: ReactNode }) {
   const state = useBooking()
-  const items = lineItems(state)
+  const items = lineItems(state, ticketPrices(session))
+  const cinema = cinemaById(session.cinemaId)
   return (
     <aside id="resumo" className="panel enter-1 h-fit scroll-mt-24 p-5 sm:p-7 lg:sticky lg:top-28" style={{ viewTransitionName: 'order-summary' }}>
       <h2 className="eyebrow flex items-center gap-2"><Ticket size={17} />Resumo da sessão</h2>
@@ -72,8 +74,9 @@ function Summary({ film, session, children }: { film: Film; session: Session; ch
         <Poster film={film} bare sizes="80px" className="w-20 shrink-0 rounded-lg shadow-lg" />
         <div className="min-w-0">
           <h3 className="text-lg leading-tight font-semibold tracking-tight">{film.title}</h3>
-          <p className="mt-2 text-sm text-muted">{formatDateShort(session.date)} · {session.time}</p>
-          <p className="text-sm text-muted">Sala {session.room} · {session.format}</p>
+          {cinema && <p className="mt-2 text-sm font-medium text-fg/85">{cinema.name}</p>}
+          <p className={`${cinema ? '' : 'mt-2 '}text-sm text-muted`}>{formatDateShort(session.date)} · {session.time}</p>
+          <p className="text-sm text-muted">{sessionLabel(session)}</p>
           <div className="mt-2 flex flex-wrap gap-1">
             {state.seats.map((s) => <span key={s} className="rounded-md bg-accent/10 px-2 py-1 text-xs font-semibold text-accent">{s}</span>)}
           </div>
@@ -92,6 +95,11 @@ function Summary({ film, session, children }: { film: Film; session: Session; ch
         <span aria-live="polite" className="text-2xl font-semibold tracking-tight text-accent-soft tabular-nums">{brl(totalOf(items))}</span>
       </div>
       <div className="mt-6">{children}</div>
+      {session.buyUrl && (
+        <a href={session.buyUrl} target="_blank" rel="noreferrer" className="mt-4 flex items-center justify-center gap-1 text-xs text-muted transition hover:text-accent">
+          Comprar de verdade no Ingresso.com <ArrowUpRight size={13} />
+        </a>
+      )}
     </aside>
   )
 }

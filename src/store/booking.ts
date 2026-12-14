@@ -69,7 +69,7 @@ export interface LineItem {
   unit: number
 }
 
-export function lineItems(s: Pick<BookingState, 'seats' | 'meia' | 'snacks'>): LineItem[] {
+export function lineItems(s: Pick<BookingState, 'seats' | 'meia' | 'snacks'>, prices: Record<TicketKind, number> = TICKET_PRICES): LineItem[] {
   const items: LineItem[] = []
   const inteira = s.seats.length - s.meia
   const kinds: [TicketKind, number][] = [
@@ -77,7 +77,7 @@ export function lineItems(s: Pick<BookingState, 'seats' | 'meia' | 'snacks'>): L
     ['meia', s.meia],
   ]
   for (const [kind, qty] of kinds) {
-    if (qty > 0) items.push({ label: kind === 'inteira' ? 'Inteira' : 'Meia-entrada', qty, unit: TICKET_PRICES[kind] })
+    if (qty > 0) items.push({ label: kind === 'inteira' ? 'Inteira' : 'Meia-entrada', qty, unit: prices[kind] })
   }
   for (const [id, qty] of Object.entries(s.snacks)) {
     const snack = getSnack(id)

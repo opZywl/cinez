@@ -7,12 +7,18 @@ export const ROUTER_BASENAME = BASE_URL.replace(/\/$/, '') || undefined
 /** Vercel tem proxy/Edge; Pages é estático. */
 export const HAS_IMAGE_PROXY = BASE_URL === '/'
 
+export const HAS_API = HAS_IMAGE_PROXY
+
+const IMAGE_PROXIES = [
+  ['https://image.tmdb.org', '/tmdb-img'],
+  ['https://ingresso-a.akamaihd.net', '/ingresso-img'],
+]
+
 /** Na Vercel o proxy `/tmdb-img` evita CORS no WebGL; no Pages usamos a URL absoluta. */
 export function mediaUrl(url: string) {
-  if (HAS_IMAGE_PROXY && url.startsWith('https://image.tmdb.org')) {
-    return url.replace('https://image.tmdb.org', '/tmdb-img')
-  }
-  return url
+  if (!HAS_IMAGE_PROXY) return url
+  const proxy = IMAGE_PROXIES.find(([origin]) => url.startsWith(origin))
+  return proxy ? url.replace(proxy[0], proxy[1]) : url
 }
 
 export function apiUrl(path: string, query: string) {

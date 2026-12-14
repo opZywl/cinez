@@ -1,9 +1,9 @@
 import { BASE_URL } from '../lib/base'
 import { isPast, seededRandom, toISODate } from '../lib/format'
 
-export type Rating = 'L' | '10' | '12' | '14' | '16' | '18'
+export type Rating = 'L' | '6' | '10' | '12' | '14' | '16' | '18'
 export type Motif = 'orb' | 'rails' | 'waves' | 'orbit' | 'eclipse' | 'gears'
-export type Format = 'Legendado' | 'Dublado'
+export type Format = 'Legendado' | 'Dublado' | 'Nacional'
 export type Palette = [string, string, string]
 
 export interface Film {
@@ -35,9 +35,22 @@ export interface Session {
   filmId: string
   date: string
   time: string
-  room: number
+  room: number | string
   format: Format
+  day?: string
+  cinemaId?: string
+  tags?: string[]
+  price?: number
+  buyUrl?: string
 }
+
+export const roomLabel = (room: number | string) => (typeof room === 'number' ? `Sala ${room}` : room)
+
+export const sessionLabel = (s: Session) => [roomLabel(s.room), s.format, ...(s.tags ?? [])].join(' · ')
+
+const FORMAT_TAG: Record<Format, string> = { Legendado: 'LEG', Dublado: 'DUB', Nacional: 'NAC' }
+
+export const sessionTag = (s: Session) => [FORMAT_TAG[s.format], ...(s.tags ?? []).filter((t) => t === '3D' || t === 'VIP')].join(' ')
 
 export const CINEMA = {
   name: 'Cinez',
@@ -170,6 +183,7 @@ export const LOCAL_FILMS: Film[] = [
 
 export const RATING_COLORS: Record<Rating, string> = {
   L: '#0c9447',
+  '6': '#2f8f7a',
   '10': '#0f7dc2',
   '12': '#e6b800',
   '14': '#e8731a',
@@ -231,6 +245,11 @@ export function getSession(id: string | undefined): Session | undefined {
 
 export const TICKET_PRICES = { inteira: 48, meia: 24 } as const
 export type TicketKind = keyof typeof TICKET_PRICES
+
+export function ticketPrices(session?: Pick<Session, 'price'>): Record<TicketKind, number> {
+  if (!session?.price) return TICKET_PRICES
+  return { inteira: session.price, meia: Math.round(session.price * 50) / 100 }
+}
 export const MAX_SEATS = 8
 
 export type SnackCategory = 'Pipoca' | 'Combos' | 'Bebidas' | 'Extras'

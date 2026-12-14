@@ -15,7 +15,9 @@ export interface SavedTicket {
   poster?: string
   date: string
   time: string
-  room: number
+  room: number | string
+  format?: string
+  cinema?: string
   seats: string[]
   total: number
   purchasedAt: string
