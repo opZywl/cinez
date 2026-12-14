@@ -1,11 +1,12 @@
 import { Suspense, lazy, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { Navigate, Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, isRouteErrorResponse, useParams, useRouteError } from 'react-router'
+import { Navigate, Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, isRouteErrorResponse, useMatches, useParams, useRouteError } from 'react-router'
 import { AuthDialog } from './components/Account'
 import { PageLoader } from './components/Checkout'
 import { RootLayout } from './components/Layout'
 import { Button, ButtonLink } from './components/ui'
 import { nextSession } from './data/catalog'
+import { pageTitle } from './data/site'
 import { queryClient, useFilm } from './data/tmdb'
 import { BASE_URL, ROUTER_BASENAME } from './lib/base'
 import Home from './pages/Home'
@@ -19,6 +20,7 @@ const MyTickets = lazy(() => import('./pages/MyTickets'))
 function NotFound() {
   return (
     <section className="grid min-h-[78dvh] place-items-center bg-cover bg-center px-5 py-28 text-center" style={{ backgroundImage: `url("${BASE_URL}sala.webp")` }}>
+      <title>{pageTitle('Página não encontrada')}</title>
       <div className="enter">
         <p className="eyebrow">Erro 404</p>
         <h1 className="headline mt-4 text-4xl sm:text-6xl">Essa sala está vazia.</h1>
@@ -49,6 +51,7 @@ function RouteError() {
   if (import.meta.env.DEV) console.error(error)
   return (
     <div className="lamp flex min-h-dvh flex-col items-center justify-center gap-6 bg-ink px-6 text-center">
+      <title>{pageTitle(offline ? 'Sem conexão' : 'Erro')}</title>
       <p className="eyebrow">{offline ? 'Sem conexão' : 'Algo deu errado'}</p>
       <h1 className="headline max-w-xl text-4xl sm:text-5xl">
         {offline ? 'Não conseguimos falar com o servidor.' : 'Essa tela não carregou.'}
@@ -64,28 +67,35 @@ function RouteError() {
   )
 }
 
+type RouteHandle = { title?: string }
+
+function RouteTitle() {
+  const name = useMatches().map((m) => (m.handle as RouteHandle | undefined)?.title).findLast(Boolean)
+  return name ? <title>{pageTitle(name)}</title> : null
+}
+
 const page = (el: ReactNode) => <Suspense fallback={<PageLoader />}>{el}</Suspense>
 
 const router = createBrowserRouter(
   [
     {
-      element: <><Outlet /><ScrollRestoration /></>,
+      element: <><RouteTitle /><Outlet /><ScrollRestoration /></>,
       errorElement: <RouteError />,
       children: [
         {
           element: <RootLayout />,
           children: [
-            { path: '/', element: <Home /> },
-            { path: '/meus-ingressos', element: page(<MyTickets />) },
+            { path: '/', element: <Home />, handle: { title: 'Início' } },
+            { path: '/meus-ingressos', element: page(<MyTickets />), handle: { title: 'Meus ingressos' } },
             { path: '*', element: <NotFound /> },
           ],
         },
-        { path: '/filme/:id', element: <FilmRedirect /> },
-        { path: '/compra/:sessionId/assentos', element: page(<SeatsPage />) },
-        { path: '/compra/:sessionId/ingressos', element: <LegacyTickets /> },
-        { path: '/compra/:sessionId/bomboniere', element: page(<SnacksPage />) },
-        { path: '/compra/:sessionId/pagamento', element: page(<PaymentPage />) },
-        { path: '/compra/:sessionId/confirmado', element: page(<ConfirmedPage />) },
+        { path: '/filme/:id', element: <FilmRedirect />, handle: { title: 'Poltronas' } },
+        { path: '/compra/:sessionId/assentos', element: page(<SeatsPage />), handle: { title: 'Poltronas' } },
+        { path: '/compra/:sessionId/ingressos', element: <LegacyTickets />, handle: { title: 'Bomboniere' } },
+        { path: '/compra/:sessionId/bomboniere', element: page(<SnacksPage />), handle: { title: 'Bomboniere' } },
+        { path: '/compra/:sessionId/pagamento', element: page(<PaymentPage />), handle: { title: 'Pagamento' } },
+        { path: '/compra/:sessionId/confirmado', element: page(<ConfirmedPage />), handle: { title: 'Compra confirmada' } },
       ],
     },
   ],
