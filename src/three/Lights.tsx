@@ -2,11 +2,8 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
-import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import { useLayout } from './layout'
 import { sceneLevel, useScene } from './sceneStore'
-
-RectAreaLightUniformsLib.init()
 
 const damp = (a: number, b: number, lambda: number, dt: number) => a + (b - a) * (1 - Math.exp(-lambda * dt))
 
@@ -15,7 +12,7 @@ export function Lights({ palette }: { palette: [string, string, string] }) {
   const { room, screen, scale } = layout
   const ambient = useRef<THREE.AmbientLight>(null!)
   const wash = useRef<THREE.Group>(null!)
-  const screenLight = useRef<THREE.RectAreaLight>(null!)
+  const screenLight = useRef<THREE.PointLight>(null!)
   const seatLight = useRef<THREE.PointLight>(null!)
 
   const idle = useMemo(() => new THREE.Color('#fff1de'), [])
@@ -31,7 +28,7 @@ export function Lights({ palette }: { palette: [string, string, string] }) {
     wash.current.children.forEach((l) => ((l as THREE.PointLight).intensity = 22 * L))
 
     screenLight.current.color.copy(idle).lerp(film, sceneLevel.screen)
-    screenLight.current.intensity = 2.2 + 1.2 * (1 - sceneLevel.screen) * L
+    screenLight.current.intensity = (46 + 24 * (1 - sceneLevel.screen) * L) * scale ** 2
 
     const seat = focusSeat ? layout.byId.get(focusSeat) : undefined
     const want = seat && (mode === 'focus' || mode === 'pov') ? 6 : 0
@@ -56,13 +53,11 @@ export function Lights({ palette }: { palette: [string, string, string] }) {
           )),
         )}
       </group>
-      <rectAreaLight
+      <pointLight
         ref={screenLight}
-        position={[0, screen.y, screen.z + 0.2]}
-        width={screen.width}
-        height={screen.height}
-        rotation-y={0}
-        onUpdate={(l) => l.lookAt(0, screen.y, room.back)}
+        position={[0, screen.y, screen.z - scale]}
+        distance={28 * scale}
+        decay={2}
       />
       <pointLight ref={seatLight} color="#ffb257" distance={5} decay={2} intensity={0} />
 

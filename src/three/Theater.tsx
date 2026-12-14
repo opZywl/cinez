@@ -26,7 +26,8 @@ interface Props {
 const NONE = new Set<string>()
 
 export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE, selected, palette, caption, image, interactive = true, onSeatClick }: Props) {
-  const [dpr, setDpr] = useState(1.75)
+  const maxDpr = Math.min(window.devicePixelRatio || 1, layout.seats.length > 250 ? 1.35 : 1.75)
+  const [dpr, setDpr] = useState(maxDpr)
   const s = layout.scale
   return (
     <Canvas
@@ -40,7 +41,7 @@ export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE
       <LayoutContext value={layout}>
         <color attach="background" args={['#050404']} />
         <fog attach="fog" args={['#050404', 34 * s, 70 * s]} />
-        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.75)} />
+        <PerformanceMonitor onDecline={() => setDpr(Math.min(1, maxDpr))} onIncline={() => setDpr(maxDpr)} />
         <AdaptiveDpr pixelated={false} />
 
         <Suspense fallback={null}>

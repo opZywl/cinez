@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { SEAT_KINDS } from '../data/seats'
 import { useLayout, type SeatKind } from './layout'
@@ -33,25 +33,27 @@ function part(source: THREE.BufferGeometry, tint: number, pos: Vec3, rotX = 0) {
   return geo
 }
 
-function buildRecliner() {
+function buildRecliner(segments: number) {
   const lean = 0.2
   const parts = [
-    part(new RoundedBoxGeometry(0.8, 0.24, 0.82, 2, 0.04), 0.28, [0, 0.12, 0]),
-    part(new RoundedBoxGeometry(0.62, 0.2, 0.66, 2, 0.08), 1, [0, 0.34, -0.03]),
-    part(new RoundedBoxGeometry(0.72, 0.96, 0.245, 2, 0.115), 1, [0, 0.8, 0.31], lean),
-    part(new RoundedBoxGeometry(0.64, 0.24, 0.235, 2, 0.085), 1.1, [0, 1.275, 0.395], lean),
+    part(new RoundedBoxGeometry(0.8, 0.24, 0.82, segments, 0.04), 0.28, [0, 0.12, 0]),
+    part(new RoundedBoxGeometry(0.62, 0.2, 0.66, segments, 0.08), 1, [0, 0.34, -0.03]),
+    part(new RoundedBoxGeometry(0.72, 0.96, 0.245, segments, 0.115), 1, [0, 0.8, 0.31], lean),
+    part(new RoundedBoxGeometry(0.64, 0.24, 0.235, segments, 0.085), 1.1, [0, 1.275, 0.395], lean),
     part(new RoundedBoxGeometry(0.56, 0.54, 0.055, 1, 0.025), 0.78, [0, 0.85, 0.431], lean),
     part(new RoundedBoxGeometry(0.56, 0.55, 0.12, 1, 0.06), 1.08, [0, 0.84, 0.186], lean),
     part(new RoundedBoxGeometry(0.64, 0.018, 0.18, 1, 0.008), 0.42, [0, 1.16, 0.392], lean),
-    part(new RoundedBoxGeometry(0.6, 0.2, 0.07, 2, 0.03), 0.85, [0, 0.27, -0.37]),
-    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, 2, 0.05), 0.4, [-0.39, 0.55, 0]),
-    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, 2, 0.05), 0.4, [0.39, 0.55, 0]),
+    part(new RoundedBoxGeometry(0.6, 0.2, 0.07, segments, 0.03), 0.85, [0, 0.27, -0.37]),
+    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, segments, 0.05), 0.4, [-0.39, 0.55, 0]),
+    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, segments, 0.05), 0.4, [0.39, 0.55, 0]),
     part(new THREE.CylinderGeometry(0.045, 0.04, 0.02, 14), 0.05, [-0.39, 0.665, -0.27]),
     part(new THREE.CylinderGeometry(0.045, 0.04, 0.02, 14), 0.05, [0.39, 0.665, -0.27]),
   ]
   const merged = mergeGeometries(parts)!
   parts.forEach((p) => p.dispose())
-  return merged
+  const indexed = mergeVertices(merged)
+  merged.dispose()
+  return indexed
 }
 
 interface Props {
@@ -66,7 +68,7 @@ export function Seats({ occupied, blocked, selected, interactive, onSeatClick }:
   const { seats } = useLayout()
   const mesh = useRef<THREE.InstancedMesh>(null!)
   const hitMesh = useRef<THREE.InstancedMesh>(null!)
-  const geometry = useMemo(() => buildRecliner(), [])
+  const geometry = useMemo(() => buildRecliner(seats.length > 250 ? 1 : 2), [seats.length])
   const material = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({

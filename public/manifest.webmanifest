@@ -1,0 +1,14 @@
+{
+  "name": "Cinez • Meus ingressos",
+  "short_name": "Cinez",
+  "lang": "pt-BR",
+  "start_url": "./meus-ingressos",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#100d0e",
+  "theme_color": "#100d0e",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

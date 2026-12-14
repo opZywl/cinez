@@ -144,15 +144,19 @@ interface RawSeatMap {
 
 class Upstream extends Error {
   status: number
+  upstreamStatus: number
   constructor(status: number) {
     super(`Ingresso.com respondeu ${status}`)
-    this.status = status
+    this.upstreamStatus = status
+    this.status = status === 404 ? 404 : 502
   }
 }
 
+class ContractError extends Error {}
+
 async function request<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT) })
-  if (!res.ok) throw new Upstream(res.status === 404 ? 404 : 502)
+  if (!res.ok) throw new Upstream(res.status)
   return res.json() as Promise<T>
 }
 
@@ -253,6 +257,9 @@ const SEAT_STATUS: Record<string, StatusAssento> = {
 }
 
 const SEAT_TYPE: Record<string, TipoAssento> = {
+  None: 'comum',
+  Regular: 'comum',
+  Normal: 'comum',
   Couple: 'casal',
   CoupleLeft: 'casal',
   CoupleRight: 'casal',
@@ -291,13 +298,26 @@ function seatName(raw: RawSeat) {
 const seatId = (row: string, number: string) => (!row ? number : /\d$/.test(row) ? `${row}-${number}` : `${row}${number}`)
 const sideOf = (type = '') => (type.endsWith('Left') ? 'left' : type.endsWith('Right') ? 'right' : undefined)
 
-function toSeatMap(raw: RawSeatMap) {
-  const list = (raw.lines ?? []).flatMap((l) => l.seats ?? []).filter((s) => Number.isFinite(s.line) && Number.isFinite(s.column))
-  if (!list.length) return { lines: 0, cols: 0, rows: [], seats: [] }
+export function toSeatMap(raw: RawSeatMap, sessionId?: string) {
+  if (!Array.isArray(raw?.lines)) throw new ContractError('lines')
+  const list = raw.lines.flatMap((l) => l.seats ?? [])
+  if (!list.length) throw new ContractError('seats')
+  for (const s of list) {
+    if (!Number.isInteger(s.line) || !Number.isInteger(s.column) || !s.label?.trim() || !s.status) {
+      throw new ContractError('seat')
+    }
+  }
+  if (list.some((s) => !Object.hasOwn(SEAT_STATUS, s.status ?? ''))) {
+    console.error(JSON.stringify({ event: 'ingresso.unknown_status', sessionId, action: 'blocked' }))
+  }
+  if (list.some((s) => !Object.hasOwn(SEAT_TYPE, s.type ?? ''))) {
+    console.warn(JSON.stringify({ event: 'ingresso.unknown_type', sessionId }))
+  }
   const lines = list.map((s) => s.line)
   const columns = list.map((s) => s.column)
   const [top, bottom] = [Math.min(...lines), Math.max(...lines)]
   const [left, right] = [Math.min(...columns), Math.max(...columns)]
+  if (right - left > 500 || bottom - top > 500) throw new ContractError('dimensions')
   const stage = raw.stage?.upperLeft?.line ?? raw.stage?.lowerRight?.line
   const flip = stage === undefined || stage > (top + bottom) / 2
   const lineOf = (l: number) => (flip ? bottom - l : l - top)
@@ -309,7 +329,7 @@ function toSeatMap(raw: RawSeatMap) {
     const base = seatId(row, number)
     const n = used.get(base) ?? 0
     used.set(base, n + 1)
-    const type = SEAT_TYPE[s.type ?? ''] ?? 'comum'
+    const type = s.type && Object.hasOwn(SEAT_TYPE, s.type) ? SEAT_TYPE[s.type] : 'comum'
     const id = n ? `${base}~${n + 1}` : base
     const side = sideOf(s.type)
     if (side) sides.set(id, side)
@@ -320,7 +340,7 @@ function toSeatMap(raw: RawSeatMap) {
       line: lineOf(s.line),
       col: colOf(s.column),
       type,
-      status: SEAT_STATUS[s.status ?? ''] ?? 'bloqueado',
+      status: s.status && Object.hasOwn(SEAT_STATUS, s.status) ? SEAT_STATUS[s.status] : 'bloqueado',
       note: type === 'comum' ? undefined : s.typeDescription?.trim() || undefined,
     }
   })
@@ -355,6 +375,9 @@ async function salesSession(id: string) {
   const hit = infoCache.get(id)
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.info
   const info = await sales<RawSalesSession>(`/sessions/${id}`)
+  if (!info?.theatre?.id || (info.hasSeatSelection !== false && (!info.sections?.length || info.sections.some((s) => s.id == null)))) {
+    throw new ContractError('session')
+  }
   if (infoCache.size > 500) infoCache.clear()
   infoCache.set(id, { at: Date.now(), info })
   return info
@@ -371,12 +394,11 @@ async function assentos(id: string): Promise<MapaAssentos> {
     cinemaId: cinema.id,
     sectionId: section ? String(section.id) : '',
     maxTickets: Math.max(1, Math.min(10, Number(info.maxTickets) || 8)),
-    updatedAt: new Date().toISOString(),
   }
-  if (!section || !seatSelection) return { ...base, lines: 0, cols: 0, rows: [], seats: [], seatSelection: false }
+  if (!section || !seatSelection) return { ...base, updatedAt: new Date().toISOString(), lines: 0, cols: 0, rows: [], seats: [], seatSelection: false }
   const map = await sales<RawSeatMap>(`/sessions/${id}/sections/${section.id}/seats`)
-  const layout = toSeatMap(map)
-  return { ...base, ...layout, seatSelection: layout.seats.length > 0 }
+  const layout = toSeatMap(map, id)
+  return { ...base, ...layout, updatedAt: new Date().toISOString(), seatSelection: true }
 }
 
 const CACHE = 'public, s-maxage=300, stale-while-revalidate=1800'
@@ -396,14 +418,23 @@ export default async function handler(req: Request) {
   const path = url.searchParams.get('__path') ?? url.pathname.replace(/^.*?\/api\/ingresso\/?/, '')
   const [kind, id = ''] = path.split('/')
   if (!/^\d{1,12}$/.test(id)) return json({ error: 'Não encontrado' }, 404)
+  const seats = kind === 'assentos' || kind === 'conferencia'
   try {
     if (kind === 'programacao') return json(await programacao(id))
     if (kind === 'sessao') return json(await sessao(id))
-    if (kind === 'assentos') return json(await assentos(id), 200, 'no-store')
+    if (kind === 'assentos') return json(await assentos(id), 200, 'public, max-age=0, s-maxage=8, must-revalidate')
+    if (kind === 'conferencia') return json(await assentos(id), 200, 'no-store')
     return json({ error: 'Não encontrado' }, 404)
   } catch (error) {
     const status = error instanceof Upstream ? error.status : 502
-    const message = kind === 'assentos' ? 'Mapa de assentos indisponível no momento' : 'Programação indisponível no momento'
+    if (status !== 404 || seats) {
+      console.error(JSON.stringify({
+        event: 'ingresso.error', kind, id, status,
+        upstream: error instanceof Upstream ? error.upstreamStatus : undefined,
+        reason: error instanceof ContractError ? error.message : error instanceof Error ? error.name : 'unknown',
+      }))
+    }
+    const message = seats ? 'Mapa de assentos indisponível no momento' : 'Programação indisponível no momento'
     return json({ error: status === 404 ? 'Não encontrado' : message }, status)
   }
 }

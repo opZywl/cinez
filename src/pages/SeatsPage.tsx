@@ -8,12 +8,14 @@ import { needsConfirmation, seatKindLabel } from '../data/seats'
 import { brl, dayLabel, dayNumber, isPast } from '../lib/format'
 import { CheckoutHeader, PageLoader } from '../components/Checkout'
 import { useCheckout } from '../lib/useCheckout'
+import { prefersMap, rememberView } from '../lib/viewMode'
 import { FilmDetails } from '../components/FilmDetails'
 import { Poster } from '../components/Poster'
 import { SceneBoundary } from '../components/SceneBoundary'
 import { Scroller } from '../components/Scroller'
 import { SeatLegend, SeatMap, SeatNotice } from '../components/SeatMap'
 import { Button } from '../components/ui'
+import { BestSeats } from '../components/BestSeats'
 import { useBooking } from '../store/booking'
 import { DEMO_LAYOUT, layoutFor, occupiedSeats, type Layout, type SeatInfo } from '../three/layout'
 import { useScene } from '../three/sceneStore'
@@ -84,7 +86,11 @@ export default function SeatsPage() {
   const removeSeats = useBooking((s) => s.removeSeats)
   const scene = useScene()
   const notice = (location.state as { lost?: string[] } | null)?.lost
-  const [flat, setFlat] = useState(false)
+  const [flat, setFlat] = useState(prefersMap)
+  const changeView = (map: boolean) => {
+    setFlat(map)
+    rememberView(map)
+  }
   const [toast, setToast] = useState<Toast | null>(() => (notice?.length ? { text: lostMessage(notice), ms: 5000 } : null))
   const [infoOpen, setInfoOpen] = useState(false)
   const [pending, setPending] = useState<SeatInfo | null>(null)
@@ -129,10 +135,9 @@ export default function SeatsPage() {
   const { film, session } = ctx
   const cinema = cinemaById(session.cinemaId)
   const room = state.status === 'ready' ? state.room : null
-  const max = room?.max ?? MAX_SEATS
 
   const select = (seat: SeatInfo, confirmed = false) => {
-    if (!room) return
+    if (!room || checking) return
     if (seats.includes(seat.id)) {
       toggleSeat(seat.id, room.max)
       return
@@ -151,7 +156,8 @@ export default function SeatsPage() {
     setChecking(true)
     try {
       const fresh = await fetchIngressoSeats(session.id)
-      const lost = takenSeats(fresh, useBooking.getState().seats)
+      if (useBooking.getState().sessionId !== session.id) return
+      const lost = takenSeats(fresh, seats)
       if (lost.length) {
         removeSeats(lost)
         flash(lostMessage(lost), 5000)
@@ -201,7 +207,7 @@ export default function SeatsPage() {
   } else if (flat) stage = mapView
   else {
     stage = (
-      <SceneBoundary fallback={mapView} onFailure={() => setFlat(true)}>
+      <SceneBoundary fallback={mapView} onFailure={() => changeView(true)}>
         <Suspense fallback={loading}>
           <Theater
             key={room.layout.key}
@@ -258,7 +264,7 @@ export default function SeatsPage() {
       <CheckoutHeader step="assentos" sessionId={session.id} />
       <div className="relative z-10 border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[1344px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-2 sm:px-8 sm:py-3">
-          <button onClick={() => setInfoOpen(true)} className="group flex min-w-0 items-center gap-3 text-left" aria-label={`Sobre o filme ${film.title}`}>
+          <button onClick={() => setInfoOpen(true)} className="group flex min-w-0 items-center gap-3 text-left max-sm:max-w-[calc(100%-8rem)]" aria-label={`Sobre o filme ${film.title}`}>
             <Poster film={film} bare sizes="35px" className="hidden w-9 rounded-md sm:block" />
             <span className="min-w-0">
               <span className="flex items-center gap-2">
@@ -268,8 +274,8 @@ export default function SeatsPage() {
               <span className="block max-w-[80vw] truncate text-xs text-muted sm:max-w-[340px]">{[cinema?.name, sessionLabel(session)].filter(Boolean).join(' · ')}</span>
             </span>
           </button>
-          <SessionPicker film={film} session={session} onChange={(id) => navigate(`/compra/${id}/assentos`, { replace: true })} />
-          <button onClick={() => setFlat(!flat)} disabled={!room} className="flex h-9 items-center gap-2 rounded-full border border-line bg-fg/5 px-3 text-xs font-medium transition hover:border-accent/60 disabled:opacity-40">
+          <SessionPicker film={film} session={session} onChange={(id) => !checking && navigate(`/compra/${id}/assentos`, { replace: true })} />
+          <button onClick={() => changeView(!flat)} disabled={!room} className="flex h-9 items-center gap-2 rounded-full border border-line bg-fg/5 px-3 text-xs font-medium transition hover:border-accent/60 disabled:opacity-40">
             {flat ? <><Box size={15} />Sala 3D</> : <><Grid3X3 size={15} />Mapa</>}
           </button>
         </div>
@@ -278,7 +284,7 @@ export default function SeatsPage() {
       <main aria-label="Escolha de poltronas" className="relative min-h-0 flex-1 overflow-hidden bg-[#080506]">
         {stage}
         {room && !flat && <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_54%,rgb(8_4_6/0.52)_100%)]" />}
-        {real && room && !focus && <LiveBadge failed={query.isRefetchError} updatedAt={query.dataUpdatedAt} />}
+        {real && room && !focus && query.data && <LiveBadge failed={query.isRefetchError} updatedAt={Date.parse(query.data.updatedAt)} />}
         {toast && <p role="status" className="glass absolute top-16 left-1/2 z-20 w-max max-w-[92%] -translate-x-1/2 rounded-xl border border-line px-4 py-3 text-center text-sm">{toast.text}</p>}
       </main>
 
@@ -288,15 +294,13 @@ export default function SeatsPage() {
             <FocusBar seat={focus} room={room} mine={seats.includes(focus.id)} onBack={() => scene.setMode('overview')} onToggle={() => select(focus)} />
           ) : (
             <>
-              <div className="min-w-0 max-md:w-full md:flex-1">{room && <SeatLegend layout={room.layout} blocked={room.blocked.size > 0} />}</div>
-              <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 max-md:w-full sm:gap-5">
-                {!seats.length ? (
-                  <p className="mr-auto text-xs text-muted sm:text-sm md:mr-0">
-                    {soldOut ? 'Sessão esgotada. Escolha outro horário.' : `Escolha até ${max} ${max === 1 ? 'poltrona' : 'poltronas'}.`}
-                  </p>
-                ) : (
+              <div className="min-w-0 max-lg:w-full lg:flex-1">{room && <SeatLegend layout={room.layout} blocked={room.blocked.size > 0} />}</div>
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 max-lg:w-full sm:gap-5">
+                {room && !soldOut && <div className="mr-auto"><BestSeats room={room} disabled={checking} /></div>}
+                {soldOut && <p className="mr-auto text-xs text-muted sm:text-sm">Sessão esgotada. Escolha outro horário.</p>}
+                {!!seats.length && (
                   <>
-                    <Scroller label="Poltronas escolhidas" arrows={false} fade={16} className="max-w-full max-md:w-full md:max-w-[320px]" contentClassName="gap-1.5 py-1">
+                    <Scroller label="Poltronas escolhidas" arrows={false} fade={16} className="max-w-full max-lg:order-first max-lg:w-full lg:max-w-[240px]" contentClassName="gap-1.5 py-1">
                       {seats.map((s) => (
                         <button
                           key={s}
@@ -318,7 +322,7 @@ export default function SeatsPage() {
                     </div>
                   </>
                 )}
-                <Button variant="accent" disabled={!seats.length || checking || !room} onClick={proceed}>
+                <Button variant="accent" className="max-sm:px-3" disabled={!seats.length || checking || !room} onClick={proceed}>
                   {checking ? <><LoaderCircle size={16} className="animate-spin" />Confirmando…</> : <>Continuar <ArrowRight size={16} /></>}
                 </Button>
               </div>

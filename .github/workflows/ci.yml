@@ -2,13 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 13 * * *'
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -19,7 +20,7 @@ env:
 
 jobs:
   checks:
-    name: Lint, types and build
+    name: ${{ github.event_name == 'schedule' && 'Sessão real' || 'CI e compra de demonstração' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,5 +45,27 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Unit tests
+        run: pnpm test
+
       - name: Production build
         run: pnpm build
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Checkout E2E (demo)
+        if: github.event_name != 'schedule'
+        run: pnpm test:e2e
+
+      - name: Checkout E2E (Ingresso.com)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: pnpm test:real
+
+      - name: Playwright diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure
+          path: test-results/
+          retention-days: 5

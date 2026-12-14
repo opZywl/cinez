@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Play, Star, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { sessionLabel, type Film } from '../data/catalog'
@@ -8,6 +8,8 @@ import { Poster } from './Poster'
 import { Scroller } from './Scroller'
 import { RatingBadge } from './RatingBadge'
 import { Button } from './ui'
+
+const WherePlaying = lazy(() => import('./WherePlaying'))
 
 export function FilmMeta({ film, compact = false }: { film: Film; compact?: boolean }) {
   return (
@@ -54,6 +56,7 @@ export function FilmDetails({ film, date, trailer, inRoom, cinemaId, onClose }: 
   const [picked, setDay] = useState(date)
   const day = picked && program.days.includes(picked) ? picked : program.days[0]
   const [watching, setWatching] = useState(trailer)
+  const [compare, setCompare] = useState(false)
   const scene = film.backdropHd ?? film.screen
   const times = day ? program.on(day).filter((s) => !isPast(s.date, s.time)) : []
 
@@ -67,60 +70,76 @@ export function FilmDetails({ film, date, trailer, inRoom, cinemaId, onClose }: 
       aria-label={`Sobre ${film.title}`}
       onClose={onClose}
       onClick={(e) => { if (e.target === dialog.current) onClose() }}
-      className="m-auto max-h-[90dvh] w-[min(94%,780px)] rounded-3xl border border-line bg-surface text-fg shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-md open:animate-[dialog-in_.35s_var(--ease-apple)]"
+      className={`m-auto max-h-[90dvh] ${compare ? 'w-[min(94%,1060px)]' : 'w-[min(94%,780px)]'} rounded-3xl border border-line bg-surface text-fg shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-md open:animate-[dialog-in_.35s_var(--ease-apple)]`}
     >
       <div className="relative">
         <button onClick={onClose} aria-label="Fechar" className="absolute top-3 right-3 z-10 grid size-10 place-items-center rounded-full border border-fg/20 bg-ink/85 hover:text-accent"><X size={19} /></button>
-        {watching && film.trailer ? (
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${film.trailer}?autoplay=1&rel=0`}
-            title={`Trailer de ${film.title}`}
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowFullScreen
-            className="aspect-video w-full bg-black"
-          />
-        ) : scene && (
-          <div className="relative">
-            <img src={scene} alt="" className="aspect-[2.7] w-full object-cover object-[center_30%]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-surface to-transparent" />
+        {compare ? (
+          <div className="lamp p-5 sm:p-8">
+            <Button variant="link" size="sm" className="mb-3 px-0" onClick={() => setCompare(false)}>← Voltar ao filme</Button>
+            <h2 className="headline pr-8 text-3xl sm:text-4xl">{film.title}</h2>
+            <Suspense fallback={<p role="status" className="mt-6">Consultando cinemas…</p>}>
+              <WherePlaying filmId={film.id} date={day} />
+            </Suspense>
           </div>
-        )}
-        <div className="lamp p-5 sm:p-8">
-          <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-7">
-            {!scene && !watching && <Poster film={film} bare className="w-28 shrink-0 shadow-xl sm:w-44" />}
-            <div>
-              <h2 className="headline pr-8 text-3xl sm:text-4xl">{film.title}</h2>
-              <FilmMeta film={film} />
-              {film.tagline && <p className="serif-accent mt-5 text-lg text-accent-soft">{film.tagline}</p>}
-              <p className="mt-3 text-sm leading-relaxed text-muted">{film.overview}</p>
-              {film.director && <p className="mt-3 text-sm"><span className="mr-2 text-subtle">Direção</span>{film.director}</p>}
-              {!!film.cast.length && <p className="mt-1 text-sm"><span className="mr-2 text-subtle">Elenco</span>{film.cast.join(', ')}</p>}
-              {film.trailer && <Button variant="ghost" size="sm" className="mt-4" onClick={() => setWatching(!watching)}>
-                <Play size={14} />{watching ? 'Fechar trailer' : 'Assistir ao trailer'}
-              </Button>}
-            </div>
-          </div>
-          {!inRoom && (
-            <div className="mt-7 border-t border-line pt-6">
-              <h3 className="mb-4 text-lg font-semibold">Escolha sua sessão</h3>
-              {day ? (
-                <>
-                  <DayPicker days={program.days} value={day} onSelect={setDay} />
-                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {times.map((s) => (
-                      <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} className="group min-w-0 rounded-xl border border-line bg-raised p-3 transition hover:border-accent/60 hover:bg-accent/10">
-                        <span className="flex items-center justify-between text-lg font-semibold text-accent">{s.time}<ArrowUpRight size={16} /></span>
-                        <span className="block text-xs text-muted">{sessionLabel(s)}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <p className="text-sm text-muted">Sem próximas sessões deste filme por aqui.</p>
-              )}
+        ) : <>
+          {watching && film.trailer ? (
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${film.trailer}?autoplay=1&rel=0`}
+              title={`Trailer de ${film.title}`}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              className="aspect-video w-full bg-black"
+            />
+          ) : scene && (
+            <div className="relative">
+              <img src={scene} alt="" className="aspect-[2.7] w-full object-cover object-[center_30%]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-surface to-transparent" />
             </div>
           )}
-        </div>
+          <div className="lamp p-5 sm:p-8">
+            <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-7">
+              {!scene && !watching && <Poster film={film} bare className="w-28 shrink-0 shadow-xl sm:w-44" />}
+              <div>
+                <h2 className="headline pr-8 text-3xl sm:text-4xl">{film.title}</h2>
+                <FilmMeta film={film} />
+                {film.tagline && <p className="serif-accent mt-5 text-lg text-accent-soft">{film.tagline}</p>}
+                <p className="mt-3 text-sm leading-relaxed text-muted">{film.overview}</p>
+                {film.director && <p className="mt-3 text-sm"><span className="mr-2 text-subtle">Direção</span>{film.director}</p>}
+                {!!film.cast.length && <p className="mt-1 text-sm"><span className="mr-2 text-subtle">Elenco</span>{film.cast.join(', ')}</p>}
+                {film.trailer && <Button variant="ghost" size="sm" className="mt-4" onClick={() => setWatching(!watching)}>
+                  <Play size={14} />{watching ? 'Fechar trailer' : 'Assistir ao trailer'}
+                </Button>}
+              </div>
+            </div>
+            {!inRoom && (
+              <div className="mt-7 border-t border-line pt-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-lg font-semibold">Escolha sua sessão</h3>
+                  {film.id.startsWith('ig-') && <Button variant="ghost" size="sm" onClick={() => {
+                    setCompare(true)
+                    dialog.current?.scrollTo(0, 0)
+                  }}>Onde passa</Button>}
+                </div>
+                {day ? (
+                  <>
+                    <DayPicker days={program.days} value={day} onSelect={setDay} />
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {times.map((s) => (
+                        <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} className="group min-w-0 rounded-xl border border-line bg-raised p-3 transition hover:border-accent/60 hover:bg-accent/10">
+                          <span className="flex items-center justify-between text-lg font-semibold text-accent">{s.time}<ArrowUpRight size={16} /></span>
+                          <span className="block text-xs text-muted">{sessionLabel(s)}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted">Sem próximas sessões deste filme por aqui.</p>
+                )}
+              </div>
+            )}
+          </div>
+        </>}
       </div>
     </dialog>
   )

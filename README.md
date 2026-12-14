@@ -39,6 +39,9 @@ As capturas usam o catálogo de demonstração, com seis filmes fictícios. Os [
 - Mapa real das salas desses cinemas, com o formato de cada sala, numeração, ocupação ao vivo (atualizada a cada 15 segundos) e poltronas especiais: cadeirante, acompanhante, pessoa obesa, mobilidade reduzida, namoradeira, VIP e D-Box. As poltronas são conferidas de novo ao continuar e antes de pagar.
 - A compra é de demonstração em todos os cinemas. Nenhuma cobrança é feita e nenhuma poltrona é reservada no Ingresso.com.
 - Programação por filme ou horário e seleção de até oito poltronas por compra (ou o limite da sessão no Ingresso.com).
+- **Onde passa** compara horários do mesmo filme nos cinco cinemas, com filtros de idioma, 3D, VIP e período.
+- **Melhores lugares** sugere poltronas contíguas perto do centro. O mapa 2D tem numeração opcional e abre por padrão com a economia de dados ativa.
+- O ingresso pode ser adicionado ao calendário (.ics). O compartilhamento envia os detalhes da sessão sem o código do ingresso. Após a primeira abertura online no build de produção, “Meus ingressos” avisa quando os ingressos e QR codes estão disponíveis offline neste navegador.
 - Sala 3D montada a partir do mapa real, com zoom, numeração e vista em primeira pessoa. O mapa 2D também funciona em navegadores sem WebGL.
 - Fluxo **Poltronas → Bomboniere → Pagamento → Ingresso**, com carrinho persistido na sessão.
 - Conta de demonstração em um clique e ingressos salvos localmente por perfil. Os dados de acesso são fictícios.
@@ -64,7 +67,7 @@ As capturas usam o catálogo de demonstração, com seis filmes fictícios. Os [
 | Camada | Tecnologias |
 |---|---|
 | UI | React 19, TypeScript, Tailwind CSS v4, React Router |
-| 3D e animação | Three.js, React Three Fiber, drei, GSAP (+ ScrollTrigger) |
+| 3D e animação | Three.js, React Three Fiber, drei, GSAP, Web Animations API |
 | Estado e dados | Zustand (persistido), TanStack React Query, API do TMDB |
 | Build e deploy | Vite, oxlint, Vercel (SPA + Edge Function) |
 
@@ -101,15 +104,17 @@ O token pode ser criado gratuitamente em [themoviedb.org/settings/api](https://w
 | `pnpm build` | Checagem de tipos + build de produção |
 | `pnpm preview` | Serve o build localmente |
 | `pnpm lint` | Lint com oxlint |
+| `pnpm test` | Testes unitários com Vitest e mapas salvos das cinco redes |
+| `pnpm test:e2e` | Compra de demonstração, acesso offline, comparação de sessões e perda de poltrona |
+| `pnpm test:real` | Compra simulada com programação e poltronas reais |
+
+Antes dos testes de navegador, rode `pnpm exec playwright install --only-shell chromium` e `pnpm build`. O Playwright inicia o preview automaticamente.
 
 ## CI
 
-Todo push e PR na `main` roda o workflow [CI](.github/workflows/ci.yml):
+O [CI](.github/workflows/ci.yml) roda tipos, lint, testes unitários, build e Playwright em cada push e PR para a `main`. Às 13h17 UTC, o teste diário usa uma sessão real. A execução manual inclui ambos os cenários. Falhas deixam rastros e capturas no GitHub Actions por cinco dias.
 
-1. `pnpm install --frozen-lockfile`
-2. `pnpm typecheck`
-3. `pnpm lint`
-4. `pnpm build`
+Os mapas vêm de `api.ingresso.com/v1`, uma integração sem contrato público garantido, separada da API de conteúdo. A CDN pode compartilhar a ocupação por 8 segundos. Ao avançar e ao simular o pagamento, a disponibilidade é consultada sem cache. Procure por `ingresso.error`, `ingresso.unknown_status` e `ingresso.unknown_type` nos logs da Vercel para investigar mudanças no formato ou falhas do serviço.
 
 O workflow [GitHub Pages](.github/workflows/pages.yml) publica o build estático em **[opzywl.github.io/cinez](https://opzywl.github.io/cinez/)** (`BASE_PATH=/cinez/`). Sem a Edge Function do TMDB, o Pages usa o catálogo de demonstração.
 

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import type { FilmeIngresso, MapaAssentos, Programacao, SessaoDetalhe } from '../../api/ingresso.ts'
 import { BASE_URL } from '../lib/base'
 import { paletteFor, type Film, type Rating, type Session } from './catalog'
@@ -27,8 +27,8 @@ const toFilm = (f: FilmeIngresso): Film => ({
   palette: paletteFor(f.id),
 })
 
-export function useIngressoSchedule(cinemaId?: string) {
-  return useQuery({
+export function scheduleOptions(cinemaId?: string) {
+  return queryOptions({
     queryKey: ['programacao', cinemaId],
     queryFn: async (): Promise<Schedule> => {
       const data = await get<Programacao>(`programacao/${cinemaId}`)
@@ -37,6 +37,10 @@ export function useIngressoSchedule(cinemaId?: string) {
     enabled: !!cinemaId,
     staleTime: FIVE_MINUTES,
   })
+}
+
+export function useIngressoSchedule(cinemaId?: string) {
+  return useQuery(scheduleOptions(cinemaId))
 }
 
 function cachedSession(id: string) {
@@ -48,7 +52,12 @@ function cachedSession(id: string) {
 }
 
 const seatsKey = (id?: string) => ['assentos', id] as const
-const loadSeats = (id: string) => get<MapaAssentos>(`assentos/${id.slice(3)}`)
+async function loadSeats(id: string) {
+  const map = await get<MapaAssentos>(`assentos/${id.slice(3)}`)
+  const latest = queryClient.getQueryData<MapaAssentos>(seatsKey(id))
+  // Ao voltar do pagamento, a CDN ainda pode ter o mapa anterior à conferência.
+  return latest && latest.updatedAt > map.updatedAt ? latest : map
+}
 
 export function useIngressoSeats(id?: string, { live = true } = {}) {
   return useQuery({
@@ -62,8 +71,13 @@ export function useIngressoSeats(id?: string, { live = true } = {}) {
   })
 }
 
-export const fetchIngressoSeats = (id: string) =>
-  queryClient.fetchQuery({ queryKey: seatsKey(id), queryFn: () => loadSeats(id), staleTime: 0, retry: 1 })
+// A conferência não pode reutilizar o polling em andamento nem o cache da CDN.
+export async function fetchIngressoSeats(id: string) {
+  const map = await get<MapaAssentos>(`conferencia/${id.slice(3)}`)
+  await queryClient.cancelQueries({ queryKey: seatsKey(id) })
+  queryClient.setQueryData(seatsKey(id), map)
+  return map
+}
 
 export function onSeatsUpdate(id: string, listener: (map: MapaAssentos) => void) {
   return queryClient.getQueryCache().subscribe((event) => {

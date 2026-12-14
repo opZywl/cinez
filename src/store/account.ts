@@ -12,6 +12,7 @@ export interface SavedTicket {
   sessionId: string
   filmId: string
   filmTitle: string
+  duration?: number
   poster?: string
   date: string
   time: string

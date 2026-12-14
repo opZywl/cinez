@@ -26,8 +26,15 @@ export default function PaymentPage() {
   const [problem, setProblem] = useState('')
   const paying = phase !== 'idle'
   const timer = useRef<number>(undefined)
+  const active = useRef(false)
   const { user, openAuth, addTicket } = useAccount()
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+      window.clearTimeout(timer.current)
+    }
+  }, [])
 
   if (ctx.status === 'invalid') return <Navigate to="/" replace />
   if (ctx.status === 'loading') return <PageLoader />
@@ -44,7 +51,8 @@ export default function PaymentPage() {
       setPhase('checking')
       try {
         const fresh = await fetchIngressoSeats(session.id)
-        const lost = takenSeats(fresh, useBooking.getState().seats)
+        if (!active.current || useBooking.getState().sessionId !== session.id) return
+        const lost = takenSeats(fresh, state.seats)
         if (lost.length) {
           navigate(`/compra/${session.id}/assentos`, { state: { lost } })
           useBooking.getState().removeSeats(lost)
@@ -58,7 +66,7 @@ export default function PaymentPage() {
     }
     setPhase('issuing')
     timer.current = window.setTimeout(() => {
-      if (useAccount.getState().user !== user) {
+      if (useAccount.getState().user !== user || useBooking.getState().sessionId !== session.id) {
         setPhase('idle')
         return
       }
@@ -68,6 +76,7 @@ export default function PaymentPage() {
         sessionId: session.id,
         filmId: film.id,
         filmTitle: film.title,
+        duration: film.duration,
         poster: film.poster,
         date: session.date,
         time: session.time,
@@ -96,8 +105,9 @@ export default function PaymentPage() {
               <TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-300" />{problem}
             </p>
           )}
+          <p className="text-center text-sm text-muted">Simulação sem cobrança ou reserva de poltronas.</p>
           <Button variant="accent" className="w-full" onClick={pay} disabled={paying}>
-            {phase === 'checking' ? <><LoaderCircle size={16} className="animate-spin" />Confirmando poltronas…</> : phase === 'issuing' ? 'Emitindo ingresso…' : `Pagar ${brl(total)}`}
+            {phase === 'checking' ? <><LoaderCircle size={16} className="animate-spin" />Confirmando poltronas…</> : phase === 'issuing' ? 'Emitindo ingresso…' : `Simular pagamento · ${brl(total)}`}
           </Button>
         </div>
       ) : (

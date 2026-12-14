@@ -8,6 +8,7 @@ import { Button } from '../components/ui'
 import { isIngressoSession, useIngressoSeats } from '../data/ingresso'
 import { BASE_URL } from '../lib/base'
 import { useCheckout } from '../lib/useCheckout'
+import { prefersMap } from '../lib/viewMode'
 import { useAccount } from '../store/account'
 import { useBooking } from '../store/booking'
 import { DEMO_LAYOUT, layoutFor, occupiedSeats } from '../three/layout'
@@ -23,9 +24,9 @@ export default function ConfirmedPage() {
   const sessionId = ctx.session?.id
   const ticket = tickets.find((t) => t.code === bookingCode && t.sessionId === sessionId)
   const firstSeat = ticket?.seats[0]
-  const [showTicket, setShowTicket] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [showTicket, setShowTicket] = useState(() => prefersMap() || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const real = isIngressoSession(sessionId)
-  const live = useIngressoSeats(real ? sessionId : undefined, { live: false })
+  const live = useIngressoSeats(real && !showTicket ? sessionId : undefined, { live: false })
   const map = live.data
   const layout = useMemo(() => (real ? (map?.seatSelection ? layoutFor(map) : undefined) : DEMO_LAYOUT), [real, map])
   const occupied = useMemo(() => {
@@ -89,7 +90,7 @@ export default function ConfirmedPage() {
           <p className="eyebrow flex items-center gap-2"><CircleCheck size={17} />Compra confirmada</p>
           <h1 className="headline mt-3 mb-7 text-4xl sm:mb-10 sm:text-6xl">Bom filme!</h1>
           <Ticket ticket={ticket} />
-          <p className="mt-6 text-sm text-muted">Ingresso de demonstração. Nenhuma cobrança foi feita.</p>
+          <p className="mt-6 text-sm text-muted">Ingresso de demonstração. Nenhuma cobrança ou reserva foi feita.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3 max-sm:w-full max-sm:max-w-xs max-sm:flex-col-reverse">
             <Button variant="ghost" onClick={() => leave('/')}>Voltar ao início</Button>
             <Button variant="accent" onClick={() => leave('/meus-ingressos')}>Meus ingressos</Button>

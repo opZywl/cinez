@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { useFrame, useThree } from '@react-three/fiber'
 import { rowY, rowZ, useLayout, type Layout } from './layout'
 import { useScene } from './sceneStore'
+import { wideOverview } from './framing'
 
 type V = [number, number, number]
 
@@ -26,6 +27,7 @@ function overviewShot(layout: Layout, aspect: number) {
   const last = layout.lines - 1
   const portrait = THREE.MathUtils.smoothstep(1.45 - aspect, 0, 0.85)
   const pos: V = [0, (15 + 8 * portrait) * s, z0 + (28.5 + portrait) * s]
+  if (layout.room.halfWidth * 2 > layout.room.back - layout.room.front) return wideOverview(layout, pos, aspect)
   const target: V = [0, (3.8 + 1.6 * portrait) * s, z0 + (12.8 + portrait) * s]
   const depth = new THREE.Vector3(...pos).sub(new THREE.Vector3(...target)).normalize()
   const nearRow = depth.y * (pos[1] - (rowY(layout, last) + 1.52)) + depth.z * (pos[2] - (rowZ(layout, last) + 0.7))

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { ArrowRight, Ticket as TicketIcon } from 'lucide-react'
 import { Section, Button, ButtonLink } from '../components/ui'
 import { Ticket } from '../components/Ticket'
@@ -7,6 +8,13 @@ import { useAccount } from '../store/account'
 export default function MyTickets() {
   const { user, tickets, openAuth } = useAccount()
   const mine = tickets.filter((t) => !t.owner || t.owner === user?.email.toLowerCase())
+  const [offlineReady, setOfflineReady] = useState(false)
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    let active = true
+    navigator.serviceWorker.ready.then(() => { if (active) setOfflineReady(true) })
+    return () => { active = false }
+  }, [])
 
   if (!user || !mine.length) {
     return (
@@ -34,7 +42,7 @@ export default function MyTickets() {
         <div className="mx-auto max-w-[680px]">
           <p className="eyebrow">Sua conta</p>
           <h1 className="headline mt-3 text-4xl sm:text-6xl">Meus ingressos</h1>
-          <p className="mt-4 text-sm text-muted">Ingressos de demonstração salvos neste navegador.</p>
+          <p role="status" className="mt-4 text-sm text-muted">Ingressos de demonstração salvos neste navegador.{offlineReady && ' Disponíveis offline.'}</p>
           <ul className="mt-9 space-y-7">
             {mine.map((ticket) => <li key={ticket.code} className="enter"><Ticket ticket={ticket} /></li>)}
           </ul>

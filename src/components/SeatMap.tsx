@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Accessibility, Activity, Ban, Crown, HandHelping, Heart, Minus, MoveHorizontal, PersonStanding, Plus, RotateCcw, Sofa, type LucideIcon } from 'lucide-react'
+import { Accessibility, Activity, Ban, Crown, HandHelping, Hash, Heart, Minus, MoveHorizontal, PersonStanding, Plus, RotateCcw, Sofa, type LucideIcon } from 'lucide-react'
 import { SEAT_KINDS, seatKindLabel } from '../data/seats'
 import type { Layout, SeatInfo, SeatKind } from '../three/layout'
 import { Scroller } from './Scroller'
@@ -35,6 +35,7 @@ export function SeatMap({ layout, occupied, blocked, selected, onSelect }: MapPr
   const box = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState<{ w: number; h: number } | null>(null)
   const [level, setLevel] = useState(0)
+  const [numbers, setNumbers] = useState(false)
   const anchor = useRef<{ x: number; y: number } | null>(null)
   const mine = useMemo(() => new Set(selected), [selected])
 
@@ -53,7 +54,7 @@ export function SeatMap({ layout, occupied, blocked, selected, onSelect }: MapPr
   const wide = usable / (2.44 + cols * 1.14)
   const byWidth = wide * 1.15 >= 16 ? wide : (usable - 32) / (0.14 + cols * 1.14)
   const fit = area ? Math.min(byWidth, (area.h - 180) / (lines * 1.14)) : 24
-  const seat = Math.round(Math.max(11, Math.min(38, fit)) * ZOOMS[level] * 10) / 10
+  const seat = Math.round(Math.max(numbers ? 22 : 11, Math.min(38, fit)) * ZOOMS[level] * 10) / 10
   const gap = Math.round(seat * 0.14 * 10) / 10
   const label = Math.max(16, seat * 1.15)
 
@@ -66,7 +67,7 @@ export function SeatMap({ layout, occupied, blocked, selected, onSelect }: MapPr
       el.scrollLeft = a.x * el.scrollWidth - el.clientWidth / 2
       el.scrollTop = a.y * el.scrollHeight - el.clientHeight / 2
     }
-  }, [level, area])
+  }, [level, area, numbers])
 
   const measured = area !== null
   useLayoutEffect(() => {
@@ -107,12 +108,16 @@ export function SeatMap({ layout, occupied, blocked, selected, onSelect }: MapPr
                 </Fragment>
               ))}
               {layout.seats.map((s) => (
-                <SeatButton key={s.id} seat={s} state={stateOf(s.id)} size={seat} gap={gap} onSelect={onSelect} />
+                <SeatButton key={s.id} seat={s} state={stateOf(s.id)} size={seat} gap={gap} numbers={numbers} onSelect={onSelect} />
               ))}
             </div>
           )}
         </div>
       </div>
+      <button className="glass absolute top-3 right-3 flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 text-xs transition hover:border-accent/60 aria-pressed:text-accent sm:top-5 sm:right-8"
+        aria-pressed={numbers} onClick={() => { zoomTo(level); setNumbers(!numbers) }}>
+        <Hash size={14} />Numeração
+      </button>
       <div className="glass absolute right-3 bottom-3 flex rounded-full border border-line p-0.5 sm:right-8 sm:bottom-5" role="group" aria-label="Zoom do mapa">
         <button className="grid size-9 place-items-center rounded-full hover:bg-fg/10 disabled:opacity-40" aria-label="Diminuir mapa" disabled={level === 0} onClick={() => zoomTo(level - 1)}>
           <Minus size={15} />
@@ -136,7 +141,7 @@ function RowLabel({ text, size, style }: { text: string; size: number; style: CS
   )
 }
 
-function SeatButton({ seat, state, size, gap, onSelect }: { seat: SeatInfo; state: SeatState; size: number; gap: number; onSelect: (seat: SeatInfo) => void }) {
+function SeatButton({ seat, state, size, gap, numbers, onSelect }: { seat: SeatInfo; state: SeatState; size: number; gap: number; numbers: boolean; onSelect: (seat: SeatInfo) => void }) {
   const info = SEAT_KINDS[seat.kind]
   const Icon = ICONS[seat.kind]
   const kind = seatKindLabel(seat)
@@ -153,14 +158,14 @@ function SeatButton({ seat, state, size, gap, onSelect }: { seat: SeatInfo; stat
   if (state === 'occupied') style.backgroundColor = OCCUPIED
   const roomy = size >= 18
   let content = null
-  if (state === 'blocked') content = roomy && <Ban size={size * 0.45} strokeWidth={2} />
+  if (numbers) content = seat.number
+  else if (state === 'blocked') content = roomy && <Ban size={size * 0.45} strokeWidth={2} />
   else if (state !== 'occupied' && Icon && size >= 15) content = <Icon size={size * 0.52} strokeWidth={2.3} />
-  else if (state !== 'occupied' && roomy) content = seat.number
   const look = {
     free: 'text-white/90 shadow-[inset_0_-2px_0_rgb(0_0_0/.3)] hover:brightness-125 active:scale-90',
     mine: 'bg-accent text-ink shadow-[0_0_0_2px_rgb(255_191_105/.3),0_4px_14px_-4px_rgb(255_170_60/.7)]',
-    occupied: 'cursor-not-allowed text-transparent',
-    blocked: 'cursor-not-allowed border border-dashed border-fg/15 text-fg/25',
+    occupied: 'cursor-not-allowed text-muted',
+    blocked: 'cursor-not-allowed border border-dashed border-fg/30 text-subtle line-through',
   }[state]
   return (
     <button

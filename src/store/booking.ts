@@ -11,6 +11,7 @@ interface BookingState {
 
   startSession: (id: string) => void
   toggleSeat: (id: string, max?: number) => boolean
+  replaceSeats: (ids: string[], max: number) => void
   removeSeats: (ids: string[]) => void
   setMeia: (n: number) => void
   setSnack: (id: string, qty: number) => void
@@ -41,6 +42,11 @@ export const useBooking = create<BookingState>()(
         if (seats.length >= max) return false
         set({ seats: [...seats, id].sort(seatOrder) })
         return true
+      },
+
+      replaceSeats: (ids, max) => {
+        if (!ids.length || ids.length > max || new Set(ids).size !== ids.length) return
+        set({ seats: [...ids].sort(seatOrder), meia: Math.min(get().meia, ids.length) })
       },
 
       removeSeats: (ids) => {

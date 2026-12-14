@@ -6,6 +6,7 @@ import { BASE_URL } from '../lib/base'
 import { brl } from '../lib/format'
 import { CheckoutShell, PageLoader } from '../components/Checkout'
 import { useCheckout } from '../lib/useCheckout'
+import { prefersMap } from '../lib/viewMode'
 import { SceneBoundary } from '../components/SceneBoundary'
 import { Button, Stepper } from '../components/ui'
 import { useBooking } from '../store/booking'
@@ -50,9 +51,9 @@ export default function SnacksPage() {
       }
     >
       <div className="relative h-56 overflow-hidden rounded-3xl border border-line bg-[radial-gradient(ellipse_at_50%_60%,#643122,#26161a_65%,#1a1214)] sm:h-72">
-        <SceneBoundary fallback={photo}>
+        {prefersMap() ? photo : <SceneBoundary fallback={photo}>
           <Suspense fallback={photo}><PopcornScene display={display} count={popcornCount} /></Suspense>
-        </SceneBoundary>
+        </SceneBoundary>}
         {shownSnack && (
           <span key={shownSnack.id} className="glass enter pointer-events-none absolute top-2 left-2 rounded-xl px-2 py-1 text-[.68rem] sm:top-4 sm:left-4 sm:px-3 sm:py-2 sm:text-xs font-medium">
             {shownSnack.name} · {snacks[shownSnack.id]}×
