@@ -41,7 +41,8 @@ export interface Session {
 export const CINEMA = {
   name: 'Cinez',
   tagline: 'Cinema, no escuro.',
-  address: 'Rua das Lanternas, 120 — São Paulo',
+  address: 'Rua Hogwarts, 9¾ — Hortolândia, SP',
+  hours: 'Todos os dias, das 11h à 0h30',
 }
 
 export const PALETTES: Palette[] = [

@@ -63,7 +63,7 @@ export function Footer() {
         <div className="space-y-2">
           <p className="font-medium text-fg">Visite</p>
           <p>{CINEMA.address}</p>
-          <p>Todos os dias, das 11h à 0h30</p>
+          <p>{CINEMA.hours}</p>
         </div>
         <div className="space-y-2">
           <p className="font-medium text-fg">Projeto</p>
