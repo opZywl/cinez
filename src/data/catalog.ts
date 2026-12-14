@@ -233,7 +233,7 @@ export const TICKET_PRICES = { inteira: 48, meia: 24 } as const
 export type TicketKind = keyof typeof TICKET_PRICES
 export const MAX_SEATS = 8
 
-export type SnackCategory = 'Pipoca' | 'Combos' | 'Bebidas' | 'Doces'
+export type SnackCategory = 'Pipoca' | 'Combos' | 'Bebidas' | 'Extras'
 
 export interface Snack {
   id: string
@@ -254,9 +254,9 @@ export const SNACKS: Snack[] = [
   { id: 'refri', name: 'Refrigerante', description: '500 ml, com ou sem açúcar.', price: 12, category: 'Bebidas' },
   { id: 'agua', name: 'Água mineral', description: '500 ml, com ou sem gás.', price: 7, category: 'Bebidas' },
   { id: 'cha', name: 'Chá gelado', description: 'Pêssego ou limão, 450 ml.', price: 11, category: 'Bebidas' },
-  { id: 'chocolate', name: 'Chocolate ao leite', description: 'Barra de 90 g.', price: 10, category: 'Doces' },
-  { id: 'gomas', name: 'Balas de goma', description: 'Sortidas, 120 g.', price: 9, category: 'Doces' },
-  { id: 'nachos', name: 'Nachos', description: 'Com molho de queijo quente.', price: 24, category: 'Doces' },
+  { id: 'chocolate', name: 'Chocolate ao leite', description: 'Barra de 90 g.', price: 10, category: 'Extras' },
+  { id: 'gomas', name: 'Balas de goma', description: 'Sortidas, 120 g.', price: 9, category: 'Extras' },
+  { id: 'nachos', name: 'Nachos', description: 'Com molho de queijo quente.', price: 24, category: 'Extras' },
 ]
 
 export const getSnack = (id: string) => SNACKS.find((s) => s.id === id)

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
-import { PageLoader, useCheckout } from '../components/Checkout'
+import { PageLoader } from '../components/Checkout'
+import { useCheckout } from '../lib/useCheckout'
 import { Ticket } from '../components/Ticket'
 import { Button } from '../components/ui'
 import { gsap } from '../lib/useReveal'

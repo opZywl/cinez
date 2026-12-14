@@ -1,16 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { CreditCard, Info, QrCode, Wallet } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router'
 import { brl } from '../lib/format'
-import { CheckoutShell, PageLoader, useCheckout } from '../components/Checkout'
+import { CheckoutShell, PageLoader } from '../components/Checkout'
+import { useCheckout } from '../lib/useCheckout'
 import { useAccount } from '../store/account'
 import { Button, Stepper } from '../components/ui'
 import { TICKET_PRICES } from '../data/catalog'
 import { lineItems, totalOf, useBooking } from '../store/booking'
 
 const METHODS = [
-  { id: 'pix', label: 'Pix', hint: 'Aprovação na hora.' },
-  { id: 'card', label: 'Cartão de crédito', hint: 'Em até 3× sem juros.' },
-  { id: 'wallet', label: 'Carteira digital', hint: 'Pague com o celular.' },
+  { id: 'pix', label: 'Pix', hint: 'Aprovação na hora', icon: QrCode },
+  { id: 'card', label: 'Cartão de crédito', hint: 'Em até 3× sem juros', icon: CreditCard },
+  { id: 'wallet', label: 'Carteira digital', hint: 'Pelo celular', icon: Wallet },
 ] as const
 
 export default function PaymentPage() {
@@ -19,19 +21,26 @@ export default function PaymentPage() {
   const state = useBooking()
   const [method, setMethod] = useState<(typeof METHODS)[number]['id']>('pix')
   const [paying, setPaying] = useState(false)
-  const user = useAccount((s) => s.user)
-  const openAuth = useAccount((s) => s.openAuth)
-  const addTicket = useAccount((s) => s.addTicket)
+  const timer = useRef<number>(undefined)
+  const { user, openAuth, addTicket } = useAccount()
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
   if (ctx.status === 'invalid') return <Navigate to="/" replace />
   if (ctx.status === 'loading') return <PageLoader />
-  if (state.seats.length === 0) return <Navigate to={`/compra/${ctx.session.id}/assentos`} replace />
+  const { film, session } = ctx
+  if (!state.seats.length || state.sessionId !== session.id) return <Navigate to={`/compra/${session.id}/assentos`} replace />
+  if (state.bookingCode) return <Navigate to={`/compra/${session.id}/confirmado`} replace />
 
   const total = totalOf(lineItems(state))
   const pay = () => {
+    if (!user || paying) return
     setPaying(true)
-    window.setTimeout(() => {
+    timer.current = window.setTimeout(() => {
+      if (useAccount.getState().user !== user) {
+        setPaying(false)
+        return
+      }
       const code = state.confirm()
-      const { film, session } = ctx
       addTicket({
         code,
         sessionId: session.id,
@@ -45,68 +54,51 @@ export default function PaymentPage() {
         total,
         purchasedAt: new Date().toISOString(),
       })
-      navigate(`/compra/${ctx.session.id}/confirmado`, { viewTransition: true })
-    }, 1400)
+      navigate(`/compra/${session.id}/confirmado`, { viewTransition: true, replace: true })
+    }, 900)
   }
 
   return (
     <CheckoutShell
       step="pagamento"
-      film={ctx.film}
-      session={ctx.session}
-      title="Pagamento."
-      subtitle="Confira seus ingressos e escolha como pagar."
-      action={
-        !user ? (
-          <div className="space-y-3">
-            <p className="text-sm text-muted">Entre na sua conta para finalizar. O ingresso fica salvo nela.</p>
-            <Button variant="accent" className="w-full" onClick={openAuth}>
-              Entrar para pagar
-            </Button>
-          </div>
-        ) : (
+      film={film}
+      session={session}
+      title="Pagamento"
+      subtitle="Confira os ingressos e escolha como pagar."
+      action={user ? (
         <Button variant="accent" className="w-full" onClick={pay} disabled={paying}>
-          {paying ? (
-            <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black" /> Processando…
-            </>
-          ) : (
-            `Pagar ${brl(total)}`
-          )}
+          {paying ? 'Emitindo ingresso…' : `Pagar ${brl(total)}`}
         </Button>
-        )
-      }
+      ) : (
+        <div className="space-y-4">
+          <p className="text-sm text-muted">Entre para guardar o ingresso neste navegador.</p>
+          <Button variant="accent" className="w-full" onClick={openAuth}>Entrar para pagar</Button>
+        </div>
+      )}
     >
-      <TicketTypes />
-
-      <h2 className="eyebrow mt-12 mb-4">Forma de pagamento</h2>
-      <fieldset className="space-y-3">
-        <legend className="sr-only">Forma de pagamento</legend>
-        {METHODS.map((m) => (
+      <fieldset disabled={paying}>
+        <legend className="eyebrow mb-4">Ingressos · {state.seats.length} {state.seats.length === 1 ? 'poltrona' : 'poltronas'}</legend>
+        <TicketTypes />
+      </fieldset>
+      <fieldset className="mt-9 grid gap-2.5" disabled={paying}>
+        <legend className="eyebrow mb-4">Forma de pagamento</legend>
+        {METHODS.map(({ id, label, hint, icon: Icon }) => (
           <label
-            key={m.id}
-            className={`flex cursor-pointer items-center justify-between rounded-2xl border p-5 transition ${
-              method === m.id ? 'border-accent bg-accent/[0.06]' : 'border-line hover:border-white/25'
-            }`}
+            key={id}
+            className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 transition hover:border-fg/30 has-checked:border-accent/70 has-checked:bg-accent/8 sm:gap-4 sm:px-5"
           >
-            <div>
-              <p className="font-medium">{m.label}</p>
-              <p className="text-sm text-muted">{m.hint}</p>
-            </div>
-            <input
-              type="radio"
-              name="method"
-              value={m.id}
-              checked={method === m.id}
-              onChange={() => setMethod(m.id)}
-              className="h-5 w-5 accent-[var(--color-accent)]"
-            />
+            <Icon size={22} className={method === id ? 'text-accent' : 'text-muted'} />
+            <span className="flex-1">
+              <span className="block font-medium">{label}</span>
+              <span className="text-sm text-muted">{hint}</span>
+            </span>
+            <input type="radio" name="method" value={id} checked={method === id} onChange={() => setMethod(id)} className="size-5 accent-accent" />
           </label>
         ))}
       </fieldset>
-      <p className="mt-8 rounded-2xl bg-elevated p-5 text-sm leading-relaxed text-muted">
-        <span className="font-medium text-fg">Modo demonstração.</span> O Cinez é um cinema fictício criado para portfólio:
-        nenhum dado de pagamento é pedido e nenhuma cobrança acontece.
+      <p className="mt-6 flex items-start gap-2.5 text-sm leading-relaxed text-muted">
+        <Info className="mt-0.5 shrink-0 text-accent" size={17} />
+        Compra de demonstração. Nenhuma cobrança será feita.
       </p>
     </CheckoutShell>
   )
@@ -114,30 +106,24 @@ export default function PaymentPage() {
 
 function TicketTypes() {
   const { seats, meia, setMeia } = useBooking()
-  const inteira = seats.length - meia
   const rows = [
-    { label: 'Inteira', hint: 'Preço normal.', price: TICKET_PRICES.inteira, value: inteira, set: (v: number) => setMeia(seats.length - v) },
-    { label: 'Meia-entrada', hint: 'Estudantes, professores, maiores de 60 e PCD. Documento na entrada.', price: TICKET_PRICES.meia, value: meia, set: setMeia },
+    { label: 'Inteira', hint: 'Ingresso padrão', price: TICKET_PRICES.inteira, value: seats.length - meia, set: (n: number) => setMeia(seats.length - n) },
+    { label: 'Meia-entrada', hint: 'Apresente o comprovante na entrada', price: TICKET_PRICES.meia, value: meia, set: setMeia },
   ]
   return (
-    <section>
-      <h2 className="eyebrow mb-1">
-        Ingressos · {seats.length} {seats.length === 1 ? 'poltrona' : 'poltronas'}
-      </h2>
-      <ul className="divide-y divide-line border-b border-line">
-        {rows.map((r) => (
-          <li key={r.label} className="flex items-center justify-between gap-6 py-5">
-            <div>
-              <p className="font-medium">{r.label}</p>
-              <p className="mt-0.5 max-w-sm text-sm text-muted">{r.hint}</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-5">
-              <span className="tabular-nums text-fg/80">{brl(r.price)}</span>
-              <Stepper label={r.label} value={r.value} onChange={r.set} max={seats.length} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ul className="panel divide-y divide-line px-4 sm:px-6">
+      {rows.map((r) => (
+        <li key={r.label} className="flex items-center justify-between gap-3 py-4">
+          <div>
+            <p className="font-medium">{r.label}</p>
+            <p className="mt-0.5 text-sm text-muted">{r.hint}</p>
+          </div>
+          <div className="flex shrink-0 flex-col items-center gap-1.5 sm:flex-row sm:gap-5">
+            <span className="text-sm font-medium text-accent-soft tabular-nums">{brl(r.price)}</span>
+            <Stepper label={r.label} value={r.value} onChange={r.set} max={seats.length} />
+          </div>
+        </li>
+      ))}
+    </ul>
   )
 }

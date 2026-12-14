@@ -27,7 +27,7 @@ export const useBooking = create<BookingState>()(
       ...initial,
 
       startSession: (id) => {
-        if (get().sessionId !== id) set({ ...initial, sessionId: id })
+        if (get().sessionId !== id || get().bookingCode) set({ ...initial, sessionId: id })
       },
 
       toggleSeat: (id) => {

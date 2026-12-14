@@ -3,7 +3,8 @@ import { Navigate, useNavigate } from 'react-router'
 import { Armchair, ArrowRight, Box, ChevronDown, Eye, Grid3X3, Hash, Info, Minus, Plus, RotateCcw } from 'lucide-react'
 import { MAX_SEATS, TICKET_PRICES, nextDays, sessionsFor, type Film, type Session } from '../data/catalog'
 import { brl, dayLabel, dayNumber, isPast } from '../lib/format'
-import { CheckoutHeader, PageLoader, useCheckout } from '../components/Checkout'
+import { CheckoutHeader, PageLoader } from '../components/Checkout'
+import { useCheckout } from '../lib/useCheckout'
 import { FilmDetails } from '../components/FilmDetails'
 import { Poster } from '../components/Poster'
 import { SceneBoundary } from '../components/SceneBoundary'
@@ -15,7 +16,7 @@ import { useScene } from '../three/sceneStore'
 const Theater = lazy(() => import('../three/Theater'))
 
 export default function SeatsPage() {
-  const ctx = useCheckout()
+  const ctx = useCheckout({ restart: true })
   const navigate = useNavigate()
   const seats = useBooking((s) => s.seats)
   const toggleSeat = useBooking((s) => s.toggleSeat)

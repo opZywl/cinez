@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, ArrowUpRight, Menu, Ticket, X } from 'lucide-react'
-import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { CINEMA } from '../data/catalog'
 import { REPO_URL, SITE } from '../data/site'
 import { AccountButton } from './Account'
@@ -156,7 +156,6 @@ export function RootLayout() {
         <Outlet />
       </main>
       <Footer />
-      <ScrollRestoration />
     </>
   )
 }

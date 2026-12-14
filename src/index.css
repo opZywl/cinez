@@ -60,7 +60,7 @@
     min-height: 100dvh;
   }
   @media (prefers-reduced-motion: no-preference) {
-    html { scroll-behavior: smooth; }
+    html:has(:target) { scroll-behavior: smooth; }
   }
   button:enabled, select {
     cursor: pointer;

@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import gsap from 'gsap'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { ContactShadows, Environment, Float, Lightformer } from '@react-three/drei'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { ContactShadows } from '@react-three/drei'
 import { seededRandom } from '../lib/format'
-import { stripeTexture } from './textures'
+import { packagingTexture } from './textures'
 
-const SCALE = { P: 0.82, M: 1, G: 1.16 } as const
+const SCALE = { P: 0.82, M: 1, G: 1.14 } as const
 export type BucketSize = keyof typeof SCALE
 
 export interface SnackDisplay {
@@ -14,191 +14,186 @@ export interface SnackDisplay {
   cups: 0 | 1 | 2
 }
 
-const RIM_Y = 1.6
-const RIM_R = 0.86
+const HEIGHT = 1.6
+const RADIUS = 0.86
+const MAX = 320
 
 function kernelGeometry() {
-  const g = new THREE.IcosahedronGeometry(0.11, 1)
+  const g = new THREE.SphereGeometry(0.113, 12, 10)
   const p = g.attributes.position
-  const rand = seededRandom('kernel')
+  const colors = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3)
   const v = new THREE.Vector3()
+  const shade = new THREE.Color()
+  const toasted = new THREE.Color('#cb7529')
   for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i)
-    v.multiplyScalar(0.75 + rand() * 0.55)
+    const { x, y, z } = v.fromBufferAttribute(p, i).normalize()
+    // Keep the deformation continuous at the UV seam and the poles.
+    const fold = Math.sin(4 * x + y) * Math.sin(5 * z - y) * Math.cos(3 * y + x)
+    v.multiplyScalar(0.112 * (0.93 + 0.39 * fold + 0.09 * Math.sin(8 * x + 4 * y)))
     p.setXYZ(i, v.x, v.y, v.z)
+    shade.set('#fffbe7').lerp(toasted, THREE.MathUtils.clamp(0.15 - fold * 1.6, 0, 1))
+    colors.setXYZ(i, shade.r, shade.g, shade.b)
   }
+  g.setAttribute('color', colors)
   g.computeVertexNormals()
   return g
 }
 
-function Bucket({ size, count }: { size: BucketSize; count: number }) {
-  const group = useRef<THREE.Group>(null!)
-  const kernels = useRef<THREE.InstancedMesh>(null!)
-  const stripes = useMemo(() => stripeTexture('#b8222b', '#f3eadb', 16), [])
+function Packaging({ cup = false }: { cup?: boolean }) {
+  const label = useMemo(() => packagingTexture(cup), [cup])
+  useEffect(() => () => label.dispose(), [label])
   const shell = useMemo(() => {
-    const pts = [
-      [0, 0],
-      [0.55, 0],
-      [0.57, 0.03],
-      [RIM_R, RIM_Y],
-      [RIM_R + 0.03, RIM_Y + 0.03],
-      [RIM_R, RIM_Y + 0.05],
-    ].map(([x, y]) => new THREE.Vector2(x, y))
-    return new THREE.LatheGeometry(pts, 64)
-  }, [])
-  const kernelGeo = useMemo(kernelGeometry, [])
-  const MAX = 260
+    const points = cup
+      ? [[0, 0], [0.25, 0], [0.26, 0.02], [0.34, 1.05], [0.35, 1.07]]
+      : [[0, 0], [0.55, 0], [0.57, 0.03], [RADIUS, HEIGHT], [RADIUS + 0.015, HEIGHT + 0.02]]
+    const g = new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), 64, -Math.PI)
+    const { position, uv } = g.attributes
+    for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i) / (cup ? 1.07 : HEIGHT + 0.02))
+    return g
+  }, [cup])
+  return (
+    <mesh geometry={shell}>
+      <meshStandardMaterial map={label} roughness={0.55} side={THREE.DoubleSide} />
+    </mesh>
+  )
+}
 
+function Bucket({ count }: { count: number }) {
+  const kernels = useRef<THREE.InstancedMesh>(null!)
+  const kernelGeo = useMemo(() => kernelGeometry(), [])
   useLayoutEffect(() => {
     const rand = seededRandom('heap')
     const o = new THREE.Object3D()
     const color = new THREE.Color()
     for (let i = 0; i < MAX; i++) {
-      const a = rand() * Math.PI * 2
-      const r = Math.sqrt(rand()) * RIM_R * 0.98
-      const dome = Math.cos((r / RIM_R) * Math.PI * 0.5) * 0.55
-      o.position.set(Math.cos(a) * r, RIM_Y - 0.05 + rand() * dome, Math.sin(a) * r)
+      const a = i * 2.39996 + rand() * 0.15
+      const r = Math.sqrt(i < 100 ? i / 100 : rand()) * (RADIUS - 0.04)
+      const dome = (1 - (r / RADIUS) ** 2) * (i >= 230 ? 0.64 : 0.47)
+      const y = HEIGHT + (i < 100 ? 0 : dome * (0.35 + rand() * 0.65)) - rand() * 0.055
+      o.position.set(Math.cos(a) * r, y, Math.sin(a) * r)
       o.rotation.set(rand() * 6, rand() * 6, rand() * 6)
-      const s = 0.8 + rand() * 0.5
-      o.scale.set(s, s * (0.8 + rand() * 0.3), s)
+      const s = 0.86 + rand() * 0.4
+      o.scale.set(s, s * (0.8 + rand() * 0.4), s)
       o.updateMatrix()
       kernels.current.setMatrixAt(i, o.matrix)
-      kernels.current.setColorAt(i, color.setHSL(0.11 + rand() * 0.02, 0.55 + rand() * 0.2, 0.78 + rand() * 0.12))
+      kernels.current.setColorAt(i, color.setHSL(0.105 + rand() * 0.025, 0.83, 0.64 + rand() * 0.34, THREE.SRGBColorSpace))
     }
     kernels.current.instanceMatrix.needsUpdate = true
   }, [])
-
-  useEffect(() => {
-    const s = SCALE[size]
-    gsap.to(group.current.scale, { x: s, y: s, z: s, duration: 0.9, ease: 'elastic.out(1, 0.6)' })
-  }, [size])
-
-  useEffect(() => {
-    kernels.current.count = Math.min(MAX, 110 + count * 50)
-  }, [count])
-
   return (
-    <group ref={group}>
-      <mesh geometry={shell}>
-        <meshStandardMaterial map={stripes} roughness={0.55} side={THREE.DoubleSide} />
+    <group>
+      <Packaging />
+      <mesh position-y={HEIGHT + 0.02} rotation-x={Math.PI / 2}>
+        <torusGeometry args={[RADIUS, 0.029, 12, 64]} />
+        <meshStandardMaterial color="#ffedce" />
       </mesh>
-      <instancedMesh ref={kernels} args={[kernelGeo, undefined, MAX]}>
-        <meshStandardMaterial roughness={0.85} />
+      <instancedMesh ref={kernels} args={[kernelGeo, undefined, MAX]} count={Math.min(MAX, 230 + count * 45)}>
+        <meshStandardMaterial vertexColors roughness={0.95} />
       </instancedMesh>
     </group>
   )
 }
 
-function cupTexture() {
-  const c = document.createElement('canvas')
-  c.width = 64
-  c.height = 256
-  const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#f4efe6'
-  ctx.fillRect(0, 0, 64, 256)
-  ctx.fillStyle = '#b8222b'
-  ctx.fillRect(0, 96, 64, 70)
-  ctx.fillStyle = '#f2a33a'
-  ctx.fillRect(0, 90, 64, 6)
-  ctx.fillRect(0, 166, 64, 6)
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
-}
-
-function Cup({ visible, x, z, delay = 0 }: { visible: boolean; x: number; z: number; delay?: number }) {
-  const group = useRef<THREE.Group>(null!)
-  const label = useMemo(cupTexture, [])
-  const body = useMemo(
-    () =>
-      new THREE.LatheGeometry(
-        [
-          [0, 0],
-          [0.25, 0],
-          [0.26, 0.02],
-          [0.34, 1.05],
-          [0.35, 1.07],
-        ].map(([x, y]) => new THREE.Vector2(x, y)),
-        48,
-      ),
-    [],
-  )
-
-  useEffect(() => {
-    const g = group.current
-    gsap.killTweensOf([g.scale, g.position])
-    if (visible) {
-      g.visible = true
-      gsap.fromTo(g.scale, { x: 0.001, y: 0.001, z: 0.001 }, { x: 1, y: 1, z: 1, duration: 0.9, delay, ease: 'back.out(1.6)' })
-      gsap.fromTo(g.position, { y: -0.6 }, { y: 0, duration: 0.9, delay, ease: 'power3.out' })
-    } else {
-      gsap.to(g.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.35, ease: 'power2.in', onComplete: () => void (g.visible = false) })
-    }
-  }, [visible, delay])
-
-  useEffect(() => {
-    gsap.to(group.current.position, { x, z, duration: 0.8, ease: 'power3.inOut' })
-  }, [x, z])
-
+function Cup() {
   return (
-    <group ref={group} scale={0.001} visible={false}>
-      <mesh geometry={body}>
-        <meshStandardMaterial map={label} roughness={0.45} side={THREE.DoubleSide} />
-      </mesh>
+    <group>
+      <Packaging cup />
       <mesh position-y={1.09}>
         <cylinderGeometry args={[0.37, 0.36, 0.06, 48]} />
         <meshStandardMaterial color="#f7f4ee" roughness={0.3} />
       </mesh>
-      <mesh position-y={1.13}>
-        <cylinderGeometry args={[0.2, 0.3, 0.05, 48]} />
-        <meshStandardMaterial color="#efebe4" roughness={0.3} />
+      <mesh position-y={1.145}>
+        <cylinderGeometry args={[0.27, 0.32, 0.06, 48]} />
+        <meshStandardMaterial color="#ede7e0" roughness={0.3} />
       </mesh>
-      <mesh position={[0.05, 1.42, 0]} rotation-z={-0.18}>
-        <cylinderGeometry args={[0.022, 0.022, 0.7, 12]} />
-        <meshStandardMaterial color="#b8222b" roughness={0.4} />
-      </mesh>
+      <group position={[0.05, 1.44, 0]} rotation-z={-0.18}>
+        <mesh>
+          <cylinderGeometry args={[0.025, 0.025, 0.7, 12]} />
+          <meshStandardMaterial color="#a70c24" />
+        </mesh>
+        {[0, 1, 2, 3, 4].map((n) => (
+          <mesh key={n} position-y={0.29 - 0.11 * n}>
+            <cylinderGeometry args={[0.026, 0.026, 0.05, 12]} />
+            <meshStandardMaterial color="#fff0cf" />
+          </mesh>
+        ))}
+      </group>
     </group>
   )
 }
 
-function Showcase({ display, count }: { display: SnackDisplay; count: number }) {
+type Props = { display: SnackDisplay; count: number }
+type Spin = { angle: number; pointer: number | null; lastX: number }
+
+function Showcase({ display: { size, cups }, count, spin, calm }: Props & { spin: RefObject<Spin>; calm: boolean }) {
+  const invalidate = useThree((state) => state.invalidate)
   const rig = useRef<THREE.Group>(null!)
-  const bucketSlot = useRef<THREE.Group>(null!)
+  const bucket = useRef<THREE.Group>(null!)
+  const left = useRef<THREE.Group>(null!)
+  const right = useRef<THREE.Group>(null!)
 
-  useEffect(() => {
-    const x = display.cups === 0 ? 0 : display.cups === 1 ? -0.45 : -0.6
-    gsap.to(bucketSlot.current.position, { x, duration: 0.9, ease: 'power3.inOut' })
-  }, [display.cups])
+  useLayoutEffect(() => {
+    const scale = SCALE[size]
+    const timeline = gsap.timeline({ defaults: { duration: calm ? 0 : 0.65, ease: 'power3.out' } })
+    timeline.to(bucket.current.scale, { x: scale, y: scale, z: scale }, 0)
+    timeline.to(bucket.current.position, { x: cups === 1 ? -0.34 : 0 }, 0)
+    for (const [cup, show] of [[left, cups === 2], [right, cups > 0]] as const) {
+      const s = show ? 1 : 0.001
+      timeline.to(cup.current.scale, { x: s, y: s, z: s, ease: 'back.out(1.4)' }, 0)
+    }
+    timeline.to(right.current.position, { x: cups === 2 ? 1.06 : 0.73 }, 0)
+    if (calm) {
+      timeline.progress(1)
+      invalidate()
+    }
+    return () => { timeline.kill() }
+  }, [cups, size, calm, invalidate])
 
-  useFrame(({ clock }) => {
-    rig.current.rotation.y = Math.sin(clock.elapsedTime * 0.45) * 0.35
+  useFrame(({ clock }, dt) => {
+    const target = spin.current.angle + (calm || spin.current.pointer !== null ? 0 : Math.sin(clock.elapsedTime * 0.65) * 0.18)
+    rig.current.rotation.y = calm ? target : THREE.MathUtils.damp(rig.current.rotation.y, target, 14, dt)
   })
 
   return (
-    <group ref={rig} position-y={-0.95}>
-      <group ref={bucketSlot}>
-        <Bucket size={display.size} count={count} />
-      </group>
-      <Cup visible={display.cups >= 1} x={display.cups === 1 ? 0.85 : 0.95} z={0.35} />
-      <Cup visible={display.cups >= 2} x={0.7} z={-0.55} delay={0.12} />
+    <group ref={rig} position-y={-1.07}>
+      <group ref={bucket}><Bucket count={count} /></group>
+      <group ref={left} position={[-1.06, 0, 0.44]} rotation-y={0.18} scale={0.001}><Cup /></group>
+      <group ref={right} position={[1.06, 0, 0.44]} rotation-y={-0.18} scale={0.001}><Cup /></group>
     </group>
   )
 }
 
-export default function PopcornScene({ display, count }: { display: SnackDisplay; count: number }) {
+export default function PopcornScene(props: Props) {
+  const invalidate = useRef<(() => void) | undefined>(undefined)
+  const spin = useRef<Spin>({ angle: 0, pointer: null, lastX: 0 })
+  const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   return (
-    <Canvas dpr={[1, 2]} camera={{ position: [0, 1.1, 4.9], fov: 34 }} gl={{ antialias: true, alpha: true }}>
-      <ambientLight intensity={0.35} />
-      <directionalLight position={[3, 5, 3]} intensity={2.2} color="#fff1dd" />
-      <spotLight position={[-4, 3, -3]} intensity={30} angle={0.5} penumbra={1} color="#f2a33a" />
-      <Float speed={1.2} rotationIntensity={0.15} floatIntensity={0.35}>
-        <Showcase display={display} count={count} />
-      </Float>
-      <ContactShadows position={[0, -1.05, 0]} opacity={0.6} scale={6} blur={2.6} far={2} />
-      <Environment resolution={64} frames={1}>
-        <Lightformer form="rect" intensity={2} position={[0, 3, 4]} scale={[6, 3, 1]} />
-        <Lightformer form="rect" intensity={1.5} color="#f2a33a" position={[-4, 1, -2]} scale={[3, 6, 1]} />
-      </Environment>
-    </Canvas>
+    <div
+      className="size-full cursor-grab touch-pan-y active:cursor-grabbing"
+      role="img" aria-label="Pipoca em 3D. Arraste para girar."
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        spin.current.pointer = e.pointerId
+        spin.current.lastX = e.clientX
+      }}
+      onPointerMove={(e) => {
+        if (spin.current.pointer !== e.pointerId) return
+        spin.current.angle += (e.clientX - spin.current.lastX) * 0.012
+        invalidate.current?.()
+        spin.current.lastX = e.clientX
+      }}
+      onLostPointerCapture={() => { spin.current.pointer = null }}
+    >
+      <Canvas
+        dpr={[1, 2]} camera={{ position: [0, 1.25, 5.58], fov: 34 }} gl={{ antialias: true, alpha: true }}
+        frameloop={calm ? 'demand' : 'always'} onCreated={(state) => { invalidate.current = state.invalidate }}
+      >
+        <hemisphereLight intensity={1.6} color="#fff6ee" groundColor="#b68777" />
+        <directionalLight position={[3, 5, 4]} intensity={2.3} color="#fff5e9" />
+        <directionalLight position={[-4, 2, -3]} intensity={3.4} color="#ffbb62" />
+        <Showcase {...props} spin={spin} calm={calm} />
+        <ContactShadows position={[0, -1.08, 0]} opacity={0.8} scale={6} blur={2.5} far={2} resolution={256} />
+      </Canvas>
+    </div>
   )
 }

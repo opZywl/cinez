@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { Minus, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 
 const base =
@@ -24,17 +25,17 @@ export function ButtonLink({ variant = 'primary', size = 'md', className = '', .
 
 export function Stepper({ value, onChange, min = 0, max = 10, label }: { value: number; onChange: (v: number) => void; min?: number; max?: number; label: string }) {
   const btn =
-    'grid h-8 w-8 place-items-center rounded-full border border-white/15 text-lg leading-none transition hover:border-white/40 disabled:opacity-25 disabled:hover:border-white/15'
+    'grid size-9 place-items-center rounded-full border border-fg/20 text-accent-soft transition enabled:hover:border-accent enabled:hover:bg-accent/10 disabled:opacity-30'
   return (
     <div className="flex items-center gap-3" role="group" aria-label={label}>
-      <button className={btn} onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={`Remover ${label}`}>
-        −
+      <button type="button" className={btn} onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={`Remover ${label}`}>
+        <Minus size={15} />
       </button>
       <span className="w-5 text-center tabular-nums" aria-live="polite">
         {value}
       </span>
-      <button className={btn} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`Adicionar ${label}`}>
-        +
+      <button type="button" className={btn} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`Adicionar ${label}`}>
+        <Plus size={15} />
       </button>
     </div>
   )

@@ -1,8 +1,7 @@
-import { useEffect, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ArrowLeft, Check, Film as FilmIcon, Ticket } from 'lucide-react'
-import { Link, useParams } from 'react-router'
-import { getSession, type Film, type Session } from '../data/catalog'
-import { useFilm } from '../data/tmdb'
+import { Link } from 'react-router'
+import type { Film, Session } from '../data/catalog'
 import { AccountButton } from './Account'
 import { brl, formatDateShort } from '../lib/format'
 import { lineItems, totalOf, useBooking } from '../store/booking'
@@ -15,24 +14,6 @@ const STEPS = [
   { slug: 'pagamento', label: 'Pagamento' },
 ] as const
 type StepSlug = (typeof STEPS)[number]['slug']
-
-export function useCheckout() {
-  const { sessionId } = useParams()
-  const session = getSession(sessionId)
-  const film = useFilm(session?.filmId)
-  const current = useBooking((s) => s.sessionId)
-  const startSession = useBooking((s) => s.startSession)
-  useEffect(() => {
-    if (session && current !== session.id) startSession(session.id)
-  }, [session, current, startSession])
-  const status = !session || film.isError ? 'invalid' : film.data ? 'ready' : 'loading'
-  return { session, film: film.data, status } as CheckoutContext
-}
-
-type CheckoutContext =
-  | { status: 'ready'; session: Session; film: Film }
-  | { status: 'loading'; session?: Session; film?: Film }
-  | { status: 'invalid'; session?: Session; film?: Film }
 
 export function PageLoader({ label = 'Carregando…' }: { label?: string }) {
   return (

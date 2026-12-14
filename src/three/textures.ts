@@ -59,15 +59,46 @@ export function screenTitleTexture(cinema: string, line: string) {
   return tex
 }
 
-export function stripeTexture(a: string, b: string, stripes = 14) {
-  const [c, ctx] = canvas(512, 8)
-  const w = c.width / stripes
-  for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = i % 2 ? b : a
-    ctx.fillRect(i * w, 0, w + 1, c.height)
+export function packagingTexture(cup: boolean) {
+  const [c, ctx] = canvas(cup ? 1024 : 1536, 576)
+  const cream = '#fff1d3'
+  const gold = '#fbbd5f'
+  ctx.fillStyle = '#8e0d25'
+  ctx.fillRect(0, 0, c.width, c.height)
+  if (!cup) {
+    ctx.fillStyle = cream
+    for (let x = 0; x < c.width; x += 128) ctx.fillRect(x, 0, 64, c.height)
   }
+  for (const y of [0, c.height - 44]) {
+    ctx.fillStyle = '#610d1c'
+    ctx.fillRect(0, y, c.width, 44)
+    ctx.fillStyle = gold
+    ctx.fillRect(0, y + 9, c.width, 5)
+    ctx.fillRect(0, y + 24, c.width, 10)
+  }
+  ctx.translate(c.width / 2, c.height / 2)
+  ctx.scale(cup ? 0.88 : 1, 1)
+  ctx.fillStyle = '#360f17'
+  ctx.strokeStyle = gold
+  ctx.beginPath()
+  ctx.arc(0, 0, 182, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.lineWidth = 10
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(0, 0, 164, 0, Math.PI * 2)
+  ctx.lineWidth = 3
+  ctx.stroke()
+  ctx.fillStyle = cream
+  ctx.font = '900 104px "DM Sans", Arial, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('Cinez', 0, 32, 284)
+  ctx.fillStyle = gold
+  ctx.font = 'bold 33px Arial'
+  ctx.fillText('✦   ✦   ✦', 0, -65)
+  ctx.fillRect(-76, 73, 152, 5)
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.wrapS = THREE.RepeatWrapping
+  tex.anisotropy = 4
   return tex
 }

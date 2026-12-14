@@ -1,6 +1,6 @@
 import { Suspense, lazy, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { Navigate, RouterProvider, createBrowserRouter, isRouteErrorResponse, useParams, useRouteError } from 'react-router'
+import { Navigate, Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, isRouteErrorResponse, useParams, useRouteError } from 'react-router'
 import { AuthDialog } from './components/Account'
 import { PageLoader } from './components/Checkout'
 import { RootLayout } from './components/Layout'
@@ -64,11 +64,12 @@ function RouteError() {
   )
 }
 
-const page = (el: ReactNode) => <Suspense fallback={<div className="min-h-dvh bg-black" />}>{el}</Suspense>
+const page = (el: ReactNode) => <Suspense fallback={<PageLoader />}>{el}</Suspense>
 
 const router = createBrowserRouter(
   [
     {
+      element: <><Outlet /><ScrollRestoration /></>,
       errorElement: <RouteError />,
       children: [
         {
