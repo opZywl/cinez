@@ -27,7 +27,7 @@ function kernelGeometry() {
   const toasted = new THREE.Color('#cb7529')
   for (let i = 0; i < p.count; i++) {
     const { x, y, z } = v.fromBufferAttribute(p, i).normalize()
-    // Keep the deformation continuous at the UV seam and the poles.
+    // A deformação usa a direção para manter a superfície contínua nas emendas da esfera.
     const fold = Math.sin(4 * x + y) * Math.sin(5 * z - y) * Math.cos(3 * y + x)
     v.multiplyScalar(0.112 * (0.93 + 0.39 * fold + 0.09 * Math.sin(8 * x + 4 * y)))
     p.setXYZ(i, v.x, v.y, v.z)

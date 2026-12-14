@@ -29,7 +29,7 @@ export default function PaymentPage() {
   if (ctx.status === 'loading') return <PageLoader />
   const { film, session } = ctx
   if (!state.seats.length || state.sessionId !== session.id) return <Navigate to={`/compra/${session.id}/assentos`} replace />
-  if (state.bookingCode) return <Navigate to={`/compra/${session.id}/confirmado`} replace />
+  if (state.bookingCode && !paying) return <Navigate to={`/compra/${session.id}/confirmado`} replace />
 
   const total = totalOf(lineItems(state))
   const pay = () => {

@@ -1,11 +1,14 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { ArrowRight, CircleCheck } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router'
 import { PageLoader } from '../components/Checkout'
-import { useCheckout } from '../lib/useCheckout'
+import { SceneBoundary } from '../components/SceneBoundary'
 import { Ticket } from '../components/Ticket'
 import { Button } from '../components/ui'
-import { gsap } from '../lib/useReveal'
-import { lineItems, totalOf, useBooking } from '../store/booking'
+import { BASE_URL } from '../lib/base'
+import { useCheckout } from '../lib/useCheckout'
+import { useAccount } from '../store/account'
+import { useBooking } from '../store/booking'
 import { occupiedSeats } from '../three/layout'
 import { useScene } from '../three/sceneStore'
 
@@ -14,89 +17,70 @@ const Theater = lazy(() => import('../three/Theater'))
 export default function ConfirmedPage() {
   const ctx = useCheckout()
   const navigate = useNavigate()
-  const booking = useBooking()
-  const [showTicket, setShowTicket] = useState(false)
-  const ticketRef = useRef<HTMLDivElement>(null)
+  const bookingCode = useBooking((s) => s.bookingCode)
+  const { user, tickets } = useAccount()
   const sessionId = ctx.session?.id
-  const occupied = useMemo(() => (sessionId ? occupiedSeats(sessionId) : new Set<string>()), [sessionId])
-  const firstSeat = booking.seats[0]
+  const ticket = tickets.find((t) => t.code === bookingCode && t.sessionId === sessionId)
+  const firstSeat = ticket?.seats[0]
+  const [showTicket, setShowTicket] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const occupied = useMemo(() => sessionId ? occupiedSeats(sessionId) : new Set<string>(), [sessionId])
 
   useEffect(() => {
-    if (!firstSeat) return
+    if (!firstSeat || showTicket || ctx.status !== 'ready') return
     const scene = useScene.getState()
     scene.resetScene()
     useScene.setState({ focusSeat: firstSeat, mode: 'show', playing: true })
-    const timers = [
-      window.setTimeout(() => scene.setLights(0.06), 2200),
-      window.setTimeout(() => setShowTicket(true), 5200),
-    ]
-    return () => timers.forEach(clearTimeout)
-  }, [firstSeat])
-
-  useLayoutEffect(() => {
-    if (!showTicket || !ticketRef.current) return
-    gsap.fromTo(
-      ticketRef.current,
-      { autoAlpha: 0, y: 30, scale: 0.94, filter: 'blur(8px)' },
-      { autoAlpha: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 1.2, ease: 'power3.out' },
-    )
-  }, [showTicket])
+    const dim = window.setTimeout(() => scene.setLights(0.06), 1750)
+    const reveal = window.setTimeout(() => setShowTicket(true), 2900)
+    return () => {
+      window.clearTimeout(dim)
+      window.clearTimeout(reveal)
+    }
+  }, [firstSeat, showTicket, ctx.status])
 
   if (ctx.status === 'invalid') return <Navigate to="/" replace />
   if (ctx.status === 'loading') return <PageLoader />
-  if (!booking.bookingCode || !firstSeat) return <Navigate to={`/compra/${ctx.session.id}/assentos`} replace />
+  if (!ticket || !user || (ticket.owner && ticket.owner !== user.email.toLowerCase())) return <Navigate to="/meus-ingressos" replace />
   const { film, session } = ctx
+  const leave = (path: string) => {
+    navigate(path, { replace: true, viewTransition: true })
+  }
 
   return (
-    <div className="fixed inset-0 bg-black">
-      <Suspense fallback={<PageLoader label="Preparando a sessão…" />}>
-        <Theater
-          occupied={occupied}
-          selected={booking.seats}
-          palette={film.palette}
-          image={film.screen ?? film.poster}
-          caption={`${film.title} · ${session.time}`}
-          interactive={false}
-        />
-      </Suspense>
-
-      {showTicket && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 bg-black/35 px-4">
-          <div ref={ticketRef} className="flex w-full flex-col items-center gap-6">
-            <Ticket
-              title={film.title}
-              date={session.date}
-              time={session.time}
-              room={session.room}
-              sessionId={session.id}
-              seats={booking.seats}
-              code={booking.bookingCode}
-              total={totalOf(lineItems(booking))}
-            />
-            <p className="text-center text-sm text-white/70">Tudo certo. Mostre este código na entrada da sala. Bom filme.</p>
-            <div className="flex gap-3">
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  booking.reset()
-                  navigate('/', { viewTransition: true })
-                }}
-              >
-                Voltar ao início
-              </Button>
-              <Button
-                variant="accent"
-                onClick={() => {
-                  booking.reset()
-                  navigate('/meus-ingressos', { viewTransition: true })
-                }}
-              >
-                Meus ingressos
-              </Button>
-            </div>
+    <main className="relative grid min-h-dvh place-items-center bg-ink">
+      <img src={`${BASE_URL}sala.webp`} alt="" className="fixed inset-0 size-full object-cover" />
+      {!showTicket ? (
+        <>
+          <div className="fixed inset-0">
+            <SceneBoundary fallback={null} onFailure={() => setShowTicket(true)}>
+              <Suspense fallback={null}>
+                <Theater
+                  occupied={occupied}
+                  selected={ticket.seats}
+                  palette={film.palette}
+                  image={film.screen ?? film.poster}
+                  caption={`${film.title} · ${session.time}`}
+                  interactive={false}
+                />
+              </Suspense>
+            </SceneBoundary>
+          </div>
+          <Button variant="accent" className="fixed bottom-8 z-10" onClick={() => setShowTicket(true)}>
+            Ver ingresso agora <ArrowRight size={16} />
+          </Button>
+        </>
+      ) : (
+        <div className="enter relative flex w-full min-w-0 flex-col items-center px-4 py-8 text-center sm:py-16">
+          <p className="eyebrow flex items-center gap-2"><CircleCheck size={17} />Compra confirmada</p>
+          <h1 className="headline mt-3 mb-7 text-4xl sm:mb-10 sm:text-6xl">Bom filme!</h1>
+          <Ticket ticket={ticket} />
+          <p className="mt-6 text-sm text-muted">Ingresso de demonstração. Nenhuma cobrança foi feita.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3 max-sm:w-full max-sm:max-w-xs max-sm:flex-col-reverse">
+            <Button variant="ghost" onClick={() => leave('/')}>Voltar ao início</Button>
+            <Button variant="accent" onClick={() => leave('/meus-ingressos')}>Meus ingressos</Button>
           </div>
         </div>
       )}
-    </div>
+    </main>
   )
 }

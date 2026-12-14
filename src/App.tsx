@@ -4,7 +4,7 @@ import { Navigate, Outlet, RouterProvider, ScrollRestoration, createBrowserRoute
 import { AuthDialog } from './components/Account'
 import { PageLoader } from './components/Checkout'
 import { RootLayout } from './components/Layout'
-import { ButtonLink, Section } from './components/ui'
+import { Button, ButtonLink } from './components/ui'
 import { nextSession } from './data/catalog'
 import { queryClient, useFilm } from './data/tmdb'
 import { BASE_URL, ROUTER_BASENAME } from './lib/base'
@@ -18,11 +18,13 @@ const MyTickets = lazy(() => import('./pages/MyTickets'))
 
 function NotFound() {
   return (
-    <Section className="flex min-h-[70vh] flex-col items-start justify-center gap-6 pt-24">
-      <p className="eyebrow">404</p>
-      <h1 className="headline text-5xl">Essa sala está vazia.</h1>
-      <ButtonLink to="/">Voltar ao início</ButtonLink>
-    </Section>
+    <section className="grid min-h-[78dvh] place-items-center bg-cover bg-center px-5 py-28 text-center" style={{ backgroundImage: `url("${BASE_URL}sala.webp")` }}>
+      <div className="enter">
+        <p className="eyebrow">Erro 404</p>
+        <h1 className="headline mt-4 text-4xl sm:text-6xl">Essa sala está vazia.</h1>
+        <ButtonLink to="/" className="mt-8" variant="accent">Voltar ao início</ButtonLink>
+      </div>
+    </section>
   )
 }
 
@@ -46,16 +48,14 @@ function RouteError() {
   const offline = error instanceof TypeError || /dynamically imported module|Failed to fetch|Importing a module/i.test(String(error))
   if (import.meta.env.DEV) console.error(error)
   return (
-    <div className="flex min-h-dvh flex-col items-start justify-center gap-6 bg-black px-8 sm:px-[12vw]">
+    <div className="lamp flex min-h-dvh flex-col items-center justify-center gap-6 bg-ink px-6 text-center">
       <p className="eyebrow">{offline ? 'Sem conexão' : 'Algo deu errado'}</p>
       <h1 className="headline max-w-xl text-4xl sm:text-5xl">
         {offline ? 'Não conseguimos falar com o servidor.' : 'Essa tela não carregou.'}
       </h1>
-      <p className="max-w-md text-muted">Sua compra continua salva. Tente de novo em alguns segundos.</p>
-      <div className="flex gap-3">
-        <button onClick={() => location.reload()} className="h-11 rounded-full bg-accent px-6 font-medium text-ink transition hover:brightness-110">
-          Tentar de novo
-        </button>
+      <p className="max-w-md text-muted">Confira sua conexão e tente novamente em alguns segundos.</p>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Button onClick={() => location.reload()} variant="accent">Tentar de novo</Button>
         <a href={BASE_URL} className="flex h-11 items-center rounded-full border border-white/15 px-6 text-fg transition hover:border-white/40">
           Voltar ao início
         </a>

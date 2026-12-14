@@ -1,65 +1,63 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
+import { getSession } from '../data/catalog'
 import { brl, formatDayMonth } from '../lib/format'
+import type { SavedTicket } from '../store/account'
+import { Logo } from './ui'
 
-interface Props {
-  title: string
-  date: string
-  time: string
-  room: number
-  sessionId: string
-  seats: string[]
-  code: string
-  total: number
-}
-
-export function Ticket({ title, date, time, room, sessionId, seats, code, total }: Props) {
+export function Ticket({ ticket }: { ticket: SavedTicket }) {
+  const { filmTitle, poster, date, time, room, sessionId, seats, code, total } = ticket
   const [qr, setQr] = useState<string>()
+  const format = getSession(sessionId)?.format
   useEffect(() => {
+    let active = true
     QRCode.toDataURL(`CINEZ:${code}:${sessionId}:${seats.join(',')}`, {
-      margin: 0,
-      width: 220,
-      color: { dark: '#111111', light: '#00000000' },
-    }).then(setQr)
+      margin: 4, width: 360, color: { dark: '#211217', light: '#ffffff' },
+    }).then((url) => { if (active) setQr(url) })
+    return () => { active = false }
   }, [code, sessionId, seats])
 
-  const field = (label: string, value: string, big = false) => (
+  const field = (label: string, value: string) => (
     <div>
-      <p className="text-[0.58rem] font-semibold uppercase tracking-[0.18em] text-black/45">{label}</p>
-      <p className={`mt-0.5 font-semibold text-black ${big ? 'text-2xl' : 'text-sm'}`}>{value}</p>
+      <dt className="text-[.64rem] font-bold tracking-[.14em] text-[#855c46] uppercase">{label}</dt>
+      <dd className="mt-0.5 text-lg font-bold tracking-tight text-balance tabular-nums sm:text-xl">{value}</dd>
     </div>
   )
 
   return (
-    <div className="flex w-full max-w-[560px] overflow-hidden rounded-xl bg-[#f3efe6] text-black print:shadow-none shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)]">
-      <div className="relative flex-1 p-5 sm:p-6">
-        <div className="flex items-center justify-between">
-          <p className="text-[0.62rem] font-bold tracking-[0.32em]">
-            CINEZ <span className="font-medium text-black/40">CINEMA</span>
-          </p>
-          <p className="text-[0.58rem] font-semibold uppercase tracking-[0.18em] text-black/40">Admite {seats.length}</p>
+    <article aria-label={`Ingresso para ${filmTitle}`} className="admission flex w-full max-w-[680px] flex-col overflow-hidden rounded-2xl bg-[#fff0d5] text-left text-[#2a1719] sm:flex-row">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2 bg-velvet px-5 py-3 text-fg sm:px-7">
+          <Logo className="text-xl" />
+          <p className="text-xs font-semibold tracking-wide">{seats.length} {seats.length === 1 ? 'ingresso' : 'ingressos'}</p>
         </div>
-        <p className="mt-4 text-2xl leading-tight font-bold tracking-tight uppercase sm:text-[1.7rem]">{title}</p>
-        <div className="mt-4 grid grid-cols-4 gap-3">
-          {field('Data', formatDayMonth(date))}
-          {field('Hora', time)}
-          {field('Sala', String(room), true)}
-          {field(seats.length > 1 ? 'Poltronas' : 'Poltrona', seats.join(' '), seats.length <= 2)}
-        </div>
-        <div className="mt-4 flex items-end justify-between">
-          {field('Tipo', 'Reclinável · couro')}
-          <span className="-rotate-6 rounded border-2 border-[#b8222b] px-2 py-0.5 text-[0.68rem] font-black tracking-[0.2em] text-[#b8222b]">
-            CONFIRMADO
-          </span>
-          <p className="text-lg font-semibold tabular-nums">{brl(total)}</p>
+        <div className="p-5 sm:px-7 sm:py-6">
+          <div className="flex items-center gap-4">
+            {poster && <img alt="" src={poster} className="w-14 shrink-0 rounded-md shadow-md sm:w-16" width={64} height={96} onError={(e) => { e.currentTarget.hidden = true }} />}
+            <div>
+              <h2 className="headline text-[1.55rem] leading-[1.12] font-semibold wrap-anywhere sm:text-3xl">{filmTitle}</h2>
+              <p className="mt-2 text-sm text-[#6f5042]">{format}</p>
+            </div>
+          </div>
+          <dl className="mt-5 grid grid-cols-[1.15fr_1fr_auto] gap-y-3 border-t border-[#95582d]/25 pt-4">
+            {field('Data', formatDayMonth(date))}
+            {field('Hora', time)}
+            {field('Sala', String(room).padStart(2, '0'))}
+            <div className="col-span-3">
+              {field(seats.length === 1 ? 'Poltrona' : 'Poltronas', seats.join(' · '))}
+            </div>
+          </dl>
         </div>
       </div>
-      <div className="relative flex w-[132px] shrink-0 flex-col items-center justify-center gap-2 border-l-2 border-dashed border-black/15 p-4 sm:w-[150px]">
-        <span className="absolute -top-3 -left-3 h-6 w-6 rounded-full bg-black" />
-        <span className="absolute -bottom-3 -left-3 h-6 w-6 rounded-full bg-black" />
-        {qr ? <img src={qr} alt={`QR code do ingresso ${code}`} className="h-24 w-24" /> : <div className="h-24 w-24" />}
-        <p className="font-mono text-[0.62rem] font-semibold tracking-wider">{code}</p>
+      <div className="flex shrink-0 items-center justify-evenly gap-2 border-dashed border-[#92664b]/40 bg-[#f6e3c4] max-sm:h-36 max-sm:border-t-2 sm:w-48 sm:flex-col sm:justify-center sm:gap-4 sm:border-l-2">
+        <div className="size-28 shrink-0 rounded-lg bg-white sm:size-36">
+          {qr && <img src={qr} alt={`QR code do ingresso ${code}`} className="size-full rounded-lg" />}
+        </div>
+        <div className="text-center">
+          <p className="font-mono text-sm font-bold tracking-wider">{code}</p>
+          <p className="mt-1.5 text-sm text-[#6f5042]">{brl(total)}</p>
+        </div>
       </div>
-    </div>
+    </article>
   )
 }

@@ -3,6 +3,7 @@ import { ArrowUp, ArrowUpRight, Menu, Ticket, X } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { CINEMA } from '../data/catalog'
 import { REPO_URL, SITE } from '../data/site'
+import { useBooking } from '../store/booking'
 import { AccountButton } from './Account'
 import { Logo } from './ui'
 
@@ -149,6 +150,11 @@ function Footer() {
 }
 
 export function RootLayout() {
+  useEffect(() => {
+    const booking = useBooking.getState()
+    if (booking.bookingCode) booking.reset()
+  }, [])
+
   return (
     <>
       <Nav />

@@ -7,6 +7,7 @@ export interface User {
 }
 
 export interface SavedTicket {
+  owner?: string
   code: string
   sessionId: string
   filmId: string
@@ -40,7 +41,10 @@ export const useAccount = create<AccountState>()(
       login: (user) => set({ user, authOpen: false }),
       logout: () => set({ user: null }),
       addTicket: (t) => {
-        if (!get().tickets.some((x) => x.code === t.code)) set({ tickets: [t, ...get().tickets] })
+        const { user, tickets } = get()
+        if (user && !tickets.some((x) => x.code === t.code)) {
+          set({ tickets: [{ ...t, owner: user.email.toLowerCase() }, ...tickets] })
+        }
       },
       openAuth: () => set({ authOpen: true }),
       closeAuth: () => set({ authOpen: false }),
