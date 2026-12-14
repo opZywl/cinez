@@ -95,14 +95,14 @@ interface RawMovie {
 
 interface RawSession {
   id: string
-  time: string
+  time?: string | null
   room?: string
   type?: string[]
   price?: number
   siteURL?: string
   enabled?: boolean
-  date?: { localDate?: string }
-  realDate?: { localDate?: string }
+  date?: { localDate?: string; hour?: string }
+  realDate?: { localDate?: string; hour?: string }
   theater?: { id?: string | number }
   event?: RawMovie
 }
@@ -194,13 +194,15 @@ function toFilm(movie: RawMovie, details: RawMovie = movie): FilmeIngresso {
 function toSession(raw: RawSession, filmId: string, cinemaId: string, room: string, day: string): SessaoIngresso {
   const types = raw.type ?? []
   const start = raw.realDate?.localDate ?? raw.date?.localDate
+  const time = raw.time || raw.realDate?.hour || raw.date?.hour || start?.slice(11, 16)
+  if (!time || !/^([01]\d|2[0-3]):[0-5]\d/.test(time)) throw new ContractError('session.time')
   return {
     id: `ig-${raw.id}`,
     filmId,
     cinemaId,
     day,
     date: start?.slice(0, 10) ?? day,
-    time: raw.time,
+    time: time.slice(0, 5),
     room: room || raw.room || '',
     format: FORMATS.find((f) => types.includes(f)) ?? 'Legendado',
     tags: types.filter((t) => t !== 'Normal' && !FORMATS.some((f) => f === t)).map((t) => (t === 'Vip' ? 'VIP' : t)),

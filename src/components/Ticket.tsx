@@ -55,7 +55,7 @@ export function Ticket({ ticket }: { ticket: SavedTicket }) {
             </div>
             <dl className="mt-5 grid grid-cols-[1.15fr_1fr_auto] gap-y-3 border-t border-[#95582d]/25 pt-4">
               {field('Data', formatDayMonth(date))}
-              {field('Hora', time)}
+              {field('Hora', time || '—')}
               {field('Sala', roomShort(room))}
               <div className="col-span-3">
                 {field(seats.length === 1 ? 'Poltrona' : 'Poltronas', seats.join(' · '))}

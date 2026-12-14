@@ -6,7 +6,7 @@ const locationOf = (ticket: SavedTicket) => [ticket.cinema ?? 'Cinez', roomLabel
 const details = (ticket: SavedTicket) => `Poltronas ${ticket.seats.join(', ')}. Ingresso de demonstração, sem reserva.`
 
 export const shareText = (ticket: SavedTicket) =>
-  [ticket.filmTitle, locationOf(ticket), `${formatDateShort(ticket.date)} às ${ticket.time}`, details(ticket)].join('\n')
+  [ticket.filmTitle, locationOf(ticket), [formatDateShort(ticket.date), ticket.time].filter(Boolean).join(' às '), details(ticket)].join('\n')
 
 const utc = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 const escapeText = (value: string) => value.replace(/[\\;,]/g, '\\$&').replace(/\r\n?|\n/g, '\\n')
@@ -29,7 +29,8 @@ function fold(line: string) {
 }
 
 export function calendar(ticket: SavedTicket) {
-  const start = new Date(`${ticket.date}T${ticket.time.slice(0, 5)}:00-03:00`)
+  const start = new Date(`${ticket.date}T${ticket.time?.slice(0, 5)}:00-03:00`)
+  if (!Number.isFinite(start.getTime())) return ''
   const end = new Date(start.getTime() + (ticket.duration || 120) * 60_000)
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cinez//Cinema//PT-BR', 'BEGIN:VEVENT',

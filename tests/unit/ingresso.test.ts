@@ -49,6 +49,15 @@ describe('mapas reais com a tela na parte inferior', () => {
 const call = (path: string) => handler(new Request('https://cinez.example/api/ingresso/' + path))
 const meta = { theatre: { id: '135' }, hasSeatSelection: true, sections: [{ id: 1 }] }
 
+it('obtém a hora local do detalhe quando time vem nulo', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({
+    id: '123', theater: { id: '135' }, event: { id: '99', title: 'Teste' }, time: null,
+    realDate: { localDate: '2026-12-14T17:00:00-03:00', hour: '17:00' },
+  })))
+  const response = await call('sessao/123')
+  expect((await response.json()).session).toMatchObject({ date: '2026-12-14', time: '17:00' })
+})
+
 it('compartilha apenas a leitura periódica na CDN', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(meta))
     .mockResolvedValueOnce(Response.json(cinemark)).mockResolvedValueOnce(Response.json(kinoplex)))
