@@ -20,13 +20,14 @@ export function apiUrl(path: string, query: string) {
 }
 
 /**
- * Na Vercel: WebP q=100 via `/api/img`.
- * No GitHub Pages: URL direta do TMDB (sem função serverless).
+ * URLs de imagem do TMDB.
+ * Na Vercel usa o rewrite `/tmdb-img` (CDN direto — sem sharp/serverless).
+ * No GitHub Pages: URL absoluta do TMDB.
+ * O proxy `/api/img` (sharp→WebP) estoura 504 na Vercel e não pode ser usado em produção.
  */
-export function webpUrl(url: string | undefined, quality = 100) {
+export function webpUrl(url: string | undefined, _quality = 100) {
   if (!url) return undefined
   const absolute = url.startsWith('http') ? url : `https://image.tmdb.org${url}`
   if (!absolute.includes('image.tmdb.org')) return url
-  if (!HAS_IMAGE_PROXY) return absolute
-  return `${BASE_URL}api/img?src=${encodeURIComponent(absolute)}&q=${quality}`
+  return mediaUrl(absolute)
 }

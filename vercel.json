@@ -9,12 +9,6 @@
     { "source": "/tmdb-img/:path*", "destination": "https://image.tmdb.org/:path*" },
     { "source": "/((?!api/|tmdb-img/).*)", "destination": "/index.html" }
   ],
-  "functions": {
-    "api/img.ts": {
-      "memory": 1024,
-      "maxDuration": 10
-    }
-  },
   "headers": [
     {
       "source": "/assets/(.*)",
