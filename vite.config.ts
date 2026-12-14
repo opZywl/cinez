@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => {
   const imgProxy: ProxyOptions = { target: 'https://image.tmdb.org', changeOrigin: true, rewrite: (p) => p.replace(/^\/tmdb-img/, '') }
 
   return {
+    base: process.env.BASE_PATH || '/',
     plugins: [react(), tailwindcss()],
     server: { proxy: { '/api/tmdb': tmdbProxy, '/tmdb-img': imgProxy } },
     preview: { proxy: { '/api/tmdb': tmdbProxy, '/tmdb-img': imgProxy } },

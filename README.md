@@ -6,7 +6,7 @@
 
 Projeto de portfólio por [Lucas Lima](https://lucas-lima.xyz) ([@opZywl](https://github.com/opZywl)): um cinema fictício com filmes reais em cartaz (API do TMDB), uma sala 3D procedural no navegador e um fluxo de compra completo, da poltrona ao ingresso com QR code.
 
-[Live](https://cinez-yzy.vercel.app) · [Portfolio](https://lucas-lima.xyz) · [GitHub](https://github.com/opZywl/cinez)
+[Live](https://cinez-yzy.vercel.app) · [GitHub Pages](https://opzywl.github.io/cinez/) · [Portfolio](https://lucas-lima.xyz) · [GitHub](https://github.com/opZywl/cinez)
 
 ![React](https://img.shields.io/badge/React_19-20232a?logo=react&logoColor=61dafb)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
@@ -106,19 +106,21 @@ Todo push e PR na `main` roda o workflow [CI](.github/workflows/ci.yml):
 3. `pnpm lint`
 4. `pnpm build`
 
+O workflow [GitHub Pages](.github/workflows/pages.yml) publica o build estático em **[opzywl.github.io/cinez](https://opzywl.github.io/cinez/)** (`BASE_PATH=/cinez/`). Sem a Edge Function do TMDB, o Pages usa o catálogo de demonstração.
+
 Dependabot atualiza npm e GitHub Actions em [`.github/dependabot.yml`](.github/dependabot.yml).
 
 ## Deploy
 
+### Vercel (produção com TMDB)
+
 Live em **[cinez-yzy.vercel.app](https://cinez-yzy.vercel.app)**.
 
-O `vercel.json` define framework Vite, build com pnpm, `dist` como output, rewrites da SPA, proxy das imagens do TMDB, função Edge em `api/tmdb` e headers de cache/segurança.
+O `vercel.json` define framework Vite, build com pnpm, `dist` como output, rewrites da SPA, proxy das imagens do TMDB, função Edge em `api/tmdb` e headers de cache/segurança. Defina `TMDB_TOKEN` no projeto.
 
-Na Vercel:
+### GitHub Pages (espelho estático)
 
-1. Importe o repo `opZywl/cinez` (projeto `cinez-yzy` gera `cinez-yzy.vercel.app`).
-2. Defina a variável de ambiente `TMDB_TOKEN`.
-3. Framework e comandos já vêm do `vercel.json`; não precisa sobrescrever.
+Live em **[opzywl.github.io/cinez](https://opzywl.github.io/cinez/)**, via Actions em todo push na `main`.
 
 ## Autor
 

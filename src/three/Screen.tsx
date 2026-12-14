@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
+import { mediaUrl } from '../lib/base'
 import { SCREEN } from './layout'
 import { sceneLevel, useScene } from './sceneStore'
 import { radialTexture, screenTitleTexture } from './textures'
@@ -114,7 +115,7 @@ export function Screen({ palette, caption, image }: Props) {
     let tex: THREE.Texture | undefined
     let alive = true
     new THREE.TextureLoader().setCrossOrigin('anonymous').load(
-      image.replace('https://image.tmdb.org', '/tmdb-img'),
+      mediaUrl(image),
       (t) => {
         if (!alive) return t.dispose()
         t.colorSpace = THREE.SRGBColorSpace

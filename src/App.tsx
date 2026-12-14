@@ -7,6 +7,7 @@ import { RootLayout } from './components/Layout'
 import { ButtonLink, Section } from './components/ui'
 import { nextSession } from './data/catalog'
 import { queryClient, useFilm } from './data/tmdb'
+import { BASE_URL, ROUTER_BASENAME } from './lib/base'
 import Home from './pages/Home'
 
 const SeatsPage = lazy(() => import('./pages/SeatsPage'))
@@ -55,7 +56,7 @@ function RouteError() {
         <button onClick={() => location.reload()} className="h-11 rounded-full bg-accent px-6 font-medium text-black transition hover:brightness-110">
           Tentar de novo
         </button>
-        <a href="/" className="flex h-11 items-center rounded-full border border-white/15 px-6 text-fg transition hover:border-white/40">
+        <a href={BASE_URL} className="flex h-11 items-center rounded-full border border-white/15 px-6 text-fg transition hover:border-white/40">
           Voltar ao início
         </a>
       </div>
@@ -65,27 +66,30 @@ function RouteError() {
 
 const page = (el: ReactNode) => <Suspense fallback={<div className="min-h-dvh bg-black" />}>{el}</Suspense>
 
-const router = createBrowserRouter([
-  {
-    errorElement: <RouteError />,
-    children: [
-  {
-    element: <RootLayout />,
-    children: [
-      { path: '/', element: <Home /> },
-      { path: '/meus-ingressos', element: page(<MyTickets />) },
-      { path: '*', element: <NotFound /> },
-    ],
-  },
-  { path: '/filme/:id', element: <FilmRedirect /> },
-  { path: '/compra/:sessionId/assentos', element: page(<SeatsPage />) },
-  { path: '/compra/:sessionId/ingressos', element: <LegacyTickets /> },
-  { path: '/compra/:sessionId/bomboniere', element: page(<SnacksPage />) },
-  { path: '/compra/:sessionId/pagamento', element: page(<PaymentPage />) },
-  { path: '/compra/:sessionId/confirmado', element: page(<ConfirmedPage />) },
-    ],
-  },
-])
+const router = createBrowserRouter(
+  [
+    {
+      errorElement: <RouteError />,
+      children: [
+        {
+          element: <RootLayout />,
+          children: [
+            { path: '/', element: <Home /> },
+            { path: '/meus-ingressos', element: page(<MyTickets />) },
+            { path: '*', element: <NotFound /> },
+          ],
+        },
+        { path: '/filme/:id', element: <FilmRedirect /> },
+        { path: '/compra/:sessionId/assentos', element: page(<SeatsPage />) },
+        { path: '/compra/:sessionId/ingressos', element: <LegacyTickets /> },
+        { path: '/compra/:sessionId/bomboniere', element: page(<SnacksPage />) },
+        { path: '/compra/:sessionId/pagamento', element: page(<PaymentPage />) },
+        { path: '/compra/:sessionId/confirmado', element: page(<ConfirmedPage />) },
+      ],
+    },
+  ],
+  { basename: ROUTER_BASENAME },
+)
 
 export default function App() {
   return (

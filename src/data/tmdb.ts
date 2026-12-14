@@ -1,4 +1,5 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
+import { apiUrl } from '../lib/base'
 import { toISODate } from '../lib/format'
 import { LOCAL_FILMS, paletteFor, type Film, type Rating } from './catalog'
 
@@ -35,7 +36,7 @@ interface TmdbDetails extends TmdbMovie {
 
 async function tmdb<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const qs = new URLSearchParams({ language: 'pt-BR', ...params })
-  const res = await fetch(`/api/tmdb${path}?${qs}`)
+  const res = await fetch(apiUrl(path, qs.toString()))
   if (!res.ok) throw new Error(`TMDB ${res.status}`)
   if (!res.headers.get('content-type')?.includes('json')) throw new Error('TMDB indisponível')
   return res.json()
