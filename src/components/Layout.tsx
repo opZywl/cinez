@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, ArrowUpRight, Menu, Ticket, X } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { CINEMA } from '../data/catalog'
-import { HAS_API } from '../lib/base'
 import { REPO_URL, SITE } from '../data/site'
 import { useBooking } from '../store/booking'
 import { AccountButton } from './Account'
@@ -134,11 +133,7 @@ function Footer() {
           </div>
         </div>
         <div className="mt-14 flex flex-wrap items-center justify-between gap-6 border-t border-line pt-7">
-          <div className="space-y-1 text-xs leading-relaxed text-subtle">
-            <p>© {year} Cinez · {SITE.author.name}. Cinema fictício para portfólio. Nenhuma compra é real.</p>
-            <p>Filmes e imagens do <a href="https://www.themoviedb.org/" className="underline underline-offset-2">TMDB</a>. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>
-            {HAS_API && <p>Programação, horários e preços dos cinemas reais via <a href="https://www.ingresso.com/" className="underline underline-offset-2">Ingresso.com</a>. Para comprar de verdade, use o site deles.</p>}
-          </div>
+          <p className="text-xs text-subtle">© {year} Cinez · {SITE.author.name}</p>
           <button onClick={top} className="flex items-center gap-2 rounded-full border border-line bg-white/5 px-4 py-3 text-fg transition hover:bg-white/10">
             Voltar ao topo <ArrowUp size={15} />
           </button>
