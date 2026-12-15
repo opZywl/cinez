@@ -24,6 +24,7 @@ const fragment = `
   uniform float uHasImage;
   uniform float uWaiting;
   uniform float uImageAspect;
+  uniform float uScreenAspect;
   uniform vec3 uC1;
   uniform vec3 uC2;
   uniform vec3 uC3;
@@ -40,9 +41,22 @@ const fragment = `
     return v;
   }
 
+  // object-fit: cover — espelha src/three/screenCover.ts
+  vec2 coverUV(vec2 uv, float imageAspect, float screenAspect) {
+    if (imageAspect > screenAspect) {
+      float scale = screenAspect / imageAspect;
+      return vec2(uv.x * scale + (1.0 - scale) * 0.5, uv.y);
+    }
+    float scale = imageAspect / screenAspect;
+    float pad = (1.0 - scale) * 0.5;
+    float y0 = pad;
+    if (imageAspect < 1.0) y0 = clamp(pad - 0.24, 0.0, 1.0 - scale);
+    return vec2(uv.x, uv.y * scale + y0);
+  }
+
   void main() {
     vec2 uv = vUv;
-    vec2 c = (uv - 0.5) * vec2(2.39, 1.0);
+    vec2 c = (uv - 0.5) * vec2(uScreenAspect, 1.0);
 
     vec3 idle = vec3(0.78, 0.76, 0.72) * (0.55 + 0.45 * smoothstep(1.5, 0.1, length(c * vec2(0.55, 1.0))));
     float title = texture2D(uTitle, uv).a;
@@ -64,12 +78,8 @@ const fragment = `
       flicker = 0.97 + 0.03 * sin(t * 37.0);
 
     } else {
-      vec2 iuv = uv - 0.5;
-      iuv.y *= uImageAspect / 2.39;
-      iuv *= 0.99;
-      // Cartazes verticais concentram os rostos no terço superior.
-      if (uImageAspect < 1.0) iuv.y += 0.24;
-      vec3 img = texture2D(uImage, iuv + 0.5).rgb;
+      vec2 iuv = coverUV(uv, uImageAspect, uScreenAspect);
+      vec3 img = texture2D(uImage, iuv).rgb;
       film = img * (1.0 - 0.08 * length(c * vec2(0.35, 0.8)));
       flicker = 1.0;
     }
@@ -104,12 +114,13 @@ export function Screen({ palette, caption, image }: Props) {
           uHasImage: { value: 0 },
           uWaiting: { value: 0 },
           uImageAspect: { value: 16 / 9 },
+          uScreenAspect: { value: frame.width / frame.height },
           uC1: { value: new THREE.Color(palette[0]) },
           uC2: { value: new THREE.Color(palette[1]) },
           uC3: { value: new THREE.Color(palette[2]) },
         },
       }),
-    [title, palette],
+    [title, palette, frame.width, frame.height],
   )
   const screen = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null!)
   const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
