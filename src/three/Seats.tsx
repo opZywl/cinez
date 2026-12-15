@@ -1,11 +1,11 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { SEAT_KINDS } from '../data/seats'
 import { useLayout, type SeatKind } from './layout'
-import { seatFit, type RoomMood } from './roomMood'
+import { seatFit, seatForm, type RoomMood, type SeatForm } from './roomMood'
 import { useScene } from './sceneStore'
 
 const COLORS = {
@@ -34,27 +34,58 @@ function part(source: THREE.BufferGeometry, tint: number, pos: Vec3, rotX = 0) {
   return geo
 }
 
-function buildRecliner(segments: number) {
+function buildChair(width: number, heads: 1 | 2, podium: boolean, segments: number) {
   const lean = 0.2
+  const y0 = podium ? 0.16 : 0
+  const arm = width * 0.46
   const parts = [
-    part(new RoundedBoxGeometry(0.8, 0.24, 0.82, segments, 0.04), 0.28, [0, 0.12, 0]),
-    part(new RoundedBoxGeometry(0.62, 0.2, 0.66, segments, 0.08), 1, [0, 0.34, -0.03]),
-    part(new RoundedBoxGeometry(0.72, 0.96, 0.245, segments, 0.115), 1, [0, 0.8, 0.31], lean),
-    part(new RoundedBoxGeometry(0.64, 0.24, 0.235, segments, 0.085), 1.1, [0, 1.275, 0.395], lean),
-    part(new RoundedBoxGeometry(0.56, 0.54, 0.055, 1, 0.025), 0.78, [0, 0.85, 0.431], lean),
-    part(new RoundedBoxGeometry(0.56, 0.55, 0.12, 1, 0.06), 1.08, [0, 0.84, 0.186], lean),
-    part(new RoundedBoxGeometry(0.64, 0.018, 0.18, 1, 0.008), 0.42, [0, 1.16, 0.392], lean),
-    part(new RoundedBoxGeometry(0.6, 0.2, 0.07, segments, 0.03), 0.85, [0, 0.27, -0.37]),
-    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, segments, 0.05), 0.4, [-0.39, 0.55, 0]),
-    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, segments, 0.05), 0.4, [0.39, 0.55, 0]),
-    part(new THREE.CylinderGeometry(0.045, 0.04, 0.02, 14), 0.05, [-0.39, 0.665, -0.27]),
-    part(new THREE.CylinderGeometry(0.045, 0.04, 0.02, 14), 0.05, [0.39, 0.665, -0.27]),
+    part(new RoundedBoxGeometry(width, 0.24, 0.82, segments, 0.04), 0.28, [0, y0 + 0.12, 0]),
+    part(new RoundedBoxGeometry(width * 0.78, 0.2, 0.66, segments, 0.08), 1, [0, y0 + 0.34, -0.03]),
+    part(new RoundedBoxGeometry(width * 0.9, 0.96, 0.245, segments, 0.115), 1, [0, y0 + 0.8, 0.31], lean),
+    part(new RoundedBoxGeometry(width * 0.7, 0.54, 0.055, 1, 0.025), 0.78, [0, y0 + 0.85, 0.431], lean),
+    part(new RoundedBoxGeometry(width * 0.7, 0.55, 0.12, 1, 0.06), 1.08, [0, y0 + 0.84, 0.186], lean),
+    part(new RoundedBoxGeometry(width * 0.8, 0.018, 0.18, 1, 0.008), 0.42, [0, y0 + 1.16, 0.392], lean),
+    part(new RoundedBoxGeometry(width * 0.75, 0.2, 0.07, segments, 0.03), 0.85, [0, y0 + 0.27, -0.37]),
+    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, segments, 0.05), 0.4, [-arm, y0 + 0.55, 0]),
+    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, segments, 0.05), 0.4, [arm, y0 + 0.55, 0]),
+    part(new THREE.CylinderGeometry(0.045, 0.04, 0.02, 14), 0.05, [-arm, y0 + 0.665, -0.27]),
+    part(new THREE.CylinderGeometry(0.045, 0.04, 0.02, 14), 0.05, [arm, y0 + 0.665, -0.27]),
+  ]
+  if (heads === 1) {
+    parts.push(part(new RoundedBoxGeometry(width * 0.8, 0.24, 0.235, segments, 0.085), 1.1, [0, y0 + 1.275, 0.395], lean))
+  } else {
+    for (const side of [-1, 1]) {
+      parts.push(part(new RoundedBoxGeometry(width * 0.34, 0.24, 0.235, segments, 0.06), 1.1, [side * width * 0.24, y0 + 1.275, 0.395], lean))
+    }
+  }
+  if (podium) parts.push(part(new RoundedBoxGeometry(width + 0.18, 0.14, 0.98, 1, 0.03), 0.22, [0, 0.07, 0.02]))
+  const merged = mergeGeometries(parts)!
+  parts.forEach((p) => p.dispose())
+  const indexed = mergeVertices(merged)
+  merged.dispose()
+  return indexed
+}
+
+function buildBay() {
+  const parts = [
+    part(new RoundedBoxGeometry(0.9, 0.05, 0.78, 1, 0.02), 0.34, [0, 0.04, 0]),
+    part(new RoundedBoxGeometry(0.07, 0.42, 0.07, 1, 0.02), 0.5, [-0.34, 0.24, 0.28]),
+    part(new RoundedBoxGeometry(0.07, 0.42, 0.07, 1, 0.02), 0.5, [0.34, 0.24, 0.28]),
+    part(new RoundedBoxGeometry(0.75, 0.05, 0.07, 1, 0.02), 0.55, [0, 0.44, 0.28]),
   ]
   const merged = mergeGeometries(parts)!
   parts.forEach((p) => p.dispose())
   const indexed = mergeVertices(merged)
   merged.dispose()
   return indexed
+}
+
+const HIT: Record<SeatForm, [number, number, number]> = {
+  poltrona: [0.86, 1.4, 0.9],
+  namoradeira: [1.4, 1.4, 0.95],
+  larga: [1.15, 1.4, 0.9],
+  cadeira: [0.95, 0.55, 0.85],
+  dbox: [0.9, 1.55, 0.95],
 }
 
 interface Props {
@@ -68,9 +99,15 @@ interface Props {
 
 export function Seats({ occupied, blocked, selected, interactive, mood, onSeatClick }: Props) {
   const { seats } = useLayout()
-  const mesh = useRef<THREE.InstancedMesh>(null!)
-  const hitMesh = useRef<THREE.InstancedMesh>(null!)
-  const geometry = useMemo(() => buildRecliner(seats.length > 250 ? 1 : 2), [seats.length])
+  const coarse = seats.length > 250
+  const geometry = useMemo(() => ({
+    poltrona: buildChair(0.8, 1, false, coarse ? 1 : 2),
+    namoradeira: buildChair(1.32, 2, false, coarse ? 1 : 2),
+    larga: buildChair(1.08, 1, false, coarse ? 1 : 2),
+    cadeira: buildBay(),
+    dbox: buildChair(0.8, 1, true, coarse ? 1 : 2),
+  }), [coarse])
+  useEffect(() => () => Object.values(geometry).forEach((item) => item.dispose()), [geometry])
   const material = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
@@ -84,6 +121,51 @@ export function Seats({ occupied, blocked, selected, interactive, mood, onSeatCl
       }),
     [],
   )
+  const groups = useMemo(() => {
+    const map = new Map<SeatForm, typeof seats>()
+    for (const seat of seats) {
+      const form = seatForm(seat.kind, mood)
+      const list = map.get(form) ?? []
+      list.push(seat)
+      map.set(form, list)
+    }
+    return [...map]
+  }, [seats, mood])
+  return (
+    <group>
+      {groups.map(([form, list]) => (
+        <SeatCluster
+          key={form}
+          form={form}
+          seats={list}
+          geometry={geometry[form]}
+          material={material}
+          occupied={occupied}
+          blocked={blocked}
+          selected={selected}
+          interactive={interactive}
+          mood={mood}
+          onSeatClick={onSeatClick}
+        />
+      ))}
+    </group>
+  )
+}
+
+function SeatCluster({ form, seats, geometry, material, occupied, blocked, selected, interactive, mood, onSeatClick }: {
+  form: SeatForm
+  seats: ReturnType<typeof useLayout>['seats']
+  geometry: THREE.BufferGeometry
+  material: THREE.Material
+  occupied: Set<string>
+  blocked: Set<string>
+  selected: string[]
+  interactive: boolean
+  mood: RoomMood
+  onSeatClick?: (id: string) => void
+}) {
+  const mesh = useRef<THREE.InstancedMesh>(null!)
+  const hitMesh = useRef<THREE.InstancedMesh>(null!)
   const paints = useMemo(
     () =>
       seats.map((seat) => {
@@ -97,7 +179,6 @@ export function Seats({ occupied, blocked, selected, interactive, mood, onSeatCl
   const lifts = useRef(new Float32Array(seats.length))
   const dummy = useMemo(() => new THREE.Object3D(), [])
   const selectedSet = useMemo(() => new Set(selected), [selected])
-
   const setHovered = useScene((s) => s.setHovered)
   const hoveredRef = useRef<string | null>(null)
   useLayoutEffect(() => useScene.subscribe((s) => (hoveredRef.current = s.hovered)), [])
@@ -110,7 +191,7 @@ export function Seats({ occupied, blocked, selected, interactive, mood, onSeatCl
       dummy.scale.set(fit.x, fit.y, fit.z)
       dummy.updateMatrix()
       mesh.current.setMatrixAt(i, dummy.matrix)
-      dummy.position.y += 0.74 * fit.y
+      dummy.position.y += (form === 'cadeira' ? 0.28 : 0.74) * fit.y
       dummy.position.z += 0.06
       dummy.updateMatrix()
       hitMesh.current.setMatrixAt(i, dummy.matrix)
@@ -120,7 +201,7 @@ export function Seats({ occupied, blocked, selected, interactive, mood, onSeatCl
     hitMesh.current.instanceMatrix.needsUpdate = true
     if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
     mesh.current.computeBoundingSphere()
-  }, [seats, colors, dummy, paints])
+  }, [seats, colors, dummy, paints, form])
 
   useFrame((_, dt) => {
     const k = 1 - Math.exp(-dt * 9)
@@ -160,6 +241,7 @@ export function Seats({ occupied, blocked, selected, interactive, mood, onSeatCl
 
   const seatAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => (e.instanceId === undefined ? null : seats[e.instanceId] ?? null)
   const unavailable = (id: string) => occupied.has(id) || blocked.has(id)
+  const [hx, hy, hz] = HIT[form]
 
   return (
     <group>
@@ -188,7 +270,7 @@ export function Seats({ occupied, blocked, selected, interactive, mood, onSeatCl
           if (s) onSeatClick?.(s.id)
         }}
       >
-        <boxGeometry args={[0.86, 1.4, 0.9]} />
+        <boxGeometry args={[hx, hy, hz]} />
         <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </instancedMesh>
     </group>

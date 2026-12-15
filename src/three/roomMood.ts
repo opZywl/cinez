@@ -16,6 +16,8 @@ export interface SeatFit {
   color?: string
 }
 
+export type SeatForm = 'poltrona' | 'namoradeira' | 'larga' | 'cadeira' | 'dbox'
+
 const PLAIN: RoomMood = { name: '', light: '#ffbf86', led: '#ffc17f', wall: '#411f27', velvet: '#8e1428', vipSeats: false, motion: false }
 const VIP_COLOR = '#c9863a'
 
@@ -54,12 +56,16 @@ export function roomMood(tags: string[] = []): RoomMood {
   }
 }
 
+export function seatForm(kind: string, mood: RoomMood): SeatForm {
+  if (kind === 'cadeirante') return 'cadeira'
+  if (kind === 'obeso') return 'larga'
+  if (kind === 'movimento' || mood.motion) return 'dbox'
+  if (kind === 'casal' || kind === 'duplo' || kind === 'vip' || (mood.vipSeats && kind === 'comum')) return 'namoradeira'
+  return 'poltrona'
+}
+
 export function seatFit(kind: string, mood: RoomMood): SeatFit {
-  if (kind === 'cadeirante') return { x: 0.9, y: 0.2, z: 0.7, lift: 0 }
-  if (kind === 'obeso') return { x: 1.28, y: 1, z: 1.06, lift: 0 }
   const vip = kind === 'vip' || (mood.vipSeats && (kind === 'comum' || kind === 'casal' || kind === 'duplo'))
-  if (vip) return { x: kind === 'casal' || kind === 'duplo' ? 1.2 : 1.12, y: 1.08, z: 1.2, lift: 0.05, color: VIP_COLOR }
-  if (kind === 'movimento' || mood.motion) return { x: 1.04, y: 1.05, z: 1.1, lift: 0.1 }
-  if (kind === 'casal' || kind === 'duplo') return { x: 1.16, y: 1, z: 1.06, lift: 0 }
-  return { x: 1, y: 1, z: 1, lift: 0 }
+  const form = seatForm(kind, mood)
+  return { x: 1, y: 1, z: 1, lift: vip ? 0.05 : form === 'dbox' ? 0.08 : 0, color: vip ? VIP_COLOR : undefined }
 }
