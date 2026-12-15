@@ -5,11 +5,10 @@ import { sessionLabel, type Session } from '../data/catalog'
 import { scheduleOptions } from '../data/ingresso'
 import { DEMO_CINEMA, useCinemas } from '../data/program'
 import { brl, isPast } from '../lib/format'
-import { sessionMatches, toggleFilter } from '../lib/sessionFilters'
+import { offeredFilters, sessionMatches, toggleFilter } from '../lib/sessionFilters'
 import { useCinemaStore } from '../store/cinema'
 import { DayPicker } from './FilmDetails'
 
-const filters = ['Legendado', 'Dublado', '3D', 'VIP', 'Laser', 'Dolby', 'XD', 'D-Box', 'Tarde', 'Noite'] as const
 const dayOf = (s: Session) => s.day ?? s.date
 
 export default function WherePlaying({ filmId, date }: { filmId: string; date?: string }) {
@@ -30,7 +29,7 @@ export default function WherePlaying({ filmId, date }: { filmId: string; date?: 
       <h3 className="eyebrow">Onde passa</h3>
       {day && <DayPicker days={days} value={day} onSelect={setPicked} />}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros de sessão">
-        {filters.map((key) => (
+        {offeredFilters(sessions.flat().filter((s) => dayOf(s) === day)).map((key) => (
           <button key={key} aria-pressed={active.includes(key)} onClick={() => toggle(key)}
             className="rounded-full border border-line px-3 py-2 text-sm text-muted hover:border-accent/50 aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:text-accent">
             {key}

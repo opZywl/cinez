@@ -134,7 +134,7 @@ export default function SeatsPage() {
   if (ctx.status === 'invalid') return <Navigate to="/" replace />
   if (ctx.status === 'loading') return <PageLoader label="Abrindo a sala…" />
   const { film, session } = ctx
-  const mood = roomMood(session.tags, String(session.room))
+  const mood = roomMood(session.tags)
   const cinema = cinemaById(session.cinemaId)
   const room = state.status === 'ready' ? state.room : null
 

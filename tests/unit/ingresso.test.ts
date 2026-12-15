@@ -215,3 +215,57 @@ it('mantém sessão lotada, aviso de madrugada e ficha do cinema', async () => {
   })
   expect(body.theater).toMatchObject({ id: '135', rooms: 5 })
 })
+
+it('guarda o alias da API e não inventa laser pelo nome da sala', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/sessions/')) {
+      return Response.json([{
+        date: '2099-01-02',
+        movies: [{
+          id: '9',
+          title: 'Formatos',
+          genres: ['Ação'],
+          contentRating: '12 anos',
+          rooms: [{
+            name: 'Sala 4 - LASER',
+            sessions: [
+              {
+                id: '70',
+                price: 40,
+                type: ['Dolby Atmos', 'Infinity Vision', 'Dublado'],
+                types: [
+                  { name: 'Dolby Atmos', alias: 'Dolby Atmos', display: true },
+                  { name: 'Infinity Vision', alias: 'INFINITY VISION', display: true },
+                  { name: 'Dublado', alias: 'DUB', display: true },
+                ],
+                time: '16:40',
+                date: { localDate: '2099-01-02T16:40:00-03:00', hour: '16:40' },
+              },
+              {
+                id: '71',
+                price: 90,
+                type: ['Vip', 'Laser', 'Dublado'],
+                types: [
+                  { name: 'Vip', alias: 'VIP', display: true },
+                  { name: 'Laser', alias: 'Laser', display: true },
+                  { name: 'Dublado', alias: 'DUB', display: true },
+                ],
+                time: '14:10',
+                date: { localDate: '2099-01-02T14:10:00-03:00', hour: '14:10' },
+              },
+            ],
+          }],
+        }],
+      }])
+    }
+    if (url.includes('/theaters/135')) return Response.json([{ ...theater, id: '135' }])
+    return Response.json([])
+  }))
+  const body = await (await call('programacao/135')).json()
+  expect(body.sessions.map((s: { id: string; room: string; format: string; tags: string[] }) => ({
+    id: s.id, room: s.room, format: s.format, tags: s.tags,
+  }))).toEqual([
+    { id: 'ig-71', room: 'Sala 4 - LASER', format: 'Dublado', tags: ['VIP', 'Laser'] },
+    { id: 'ig-70', room: 'Sala 4 - LASER', format: 'Dublado', tags: ['Dolby Atmos', 'INFINITY VISION'] },
+  ])
+})

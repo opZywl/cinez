@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ticketPrices, type Session } from '../../src/data/catalog'
 import { matchFilm } from '../../src/lib/filmSearch'
 import { chooseZoom, cityPoints, inBrazil, worldPoint } from '../../src/lib/geo'
-import { sessionMatches, toggleFilter } from '../../src/lib/sessionFilters'
+import { offeredFilters, sessionMatches, toggleFilter } from '../../src/lib/sessionFilters'
 import { frameBox, frameUsable } from '../../src/three/screenFrame'
 
 const session = (patch: Partial<Session>): Session => ({
@@ -32,12 +32,17 @@ describe('filtros de sessão', () => {
     expect(sessionMatches(dubbed, active)).toBe(false)
   })
 
-  it('reconhece laser, dolby, xd e d-box', () => {
-    const laser = session({ room: 'Sala 4 - LASER', tags: ['Dolby Atmos'] })
-    expect(sessionMatches(laser, ['Laser', 'Dolby'])).toBe(true)
+  it('filtra pelo tipo da API e ignora o nome da sala', () => {
+    const sala = session({ room: 'Sala 4 - LASER', tags: ['Dolby Atmos', 'INFINITY VISION'] })
+    expect(sessionMatches(sala, ['Laser'])).toBe(false)
+    expect(sessionMatches(sala, ['Dolby Atmos', 'INFINITY VISION'])).toBe(true)
+    expect(sessionMatches(sala, ['XD'])).toBe(false)
     expect(sessionMatches(session({ tags: ['XD'] }), ['XD'])).toBe(true)
-    expect(sessionMatches(session({ room: 'D-BOX 2' }), ['D-Box'])).toBe(true)
-    expect(sessionMatches(laser, ['VIP'])).toBe(false)
+    expect(sessionMatches(session({ room: 'D-BOX 2' }), ['D-BOX'])).toBe(false)
+    expect(sessionMatches(session({ tags: ['D-BOX'] }), ['D-BOX'])).toBe(true)
+    expect(offeredFilters([sala, session({ time: '14:00', format: 'Dublado', tags: ['XD'] })])).toEqual([
+      'Dublado', 'Legendado', 'Dolby Atmos', 'INFINITY VISION', 'XD', 'Tarde', 'Noite',
+    ])
   })
 })
 

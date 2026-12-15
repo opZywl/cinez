@@ -13,7 +13,7 @@ import { useCinemaStore } from '../store/cinema'
 import { CinemaMap } from '../components/CinemaMap'
 import { Marquee } from '../components/Marquee'
 import { matchFilm } from '../lib/filmSearch'
-import { sessionMatches, toggleFilter } from '../lib/sessionFilters'
+import { offeredFilters, sessionMatches, toggleFilter } from '../lib/sessionFilters'
 import { DayPicker, FilmDetails } from '../components/FilmDetails'
 import { Poster } from '../components/Poster'
 import { Scroller } from '../components/Scroller'
@@ -106,8 +106,6 @@ function Notice({ children }: { children: ReactNode }) {
   return <div role="status" className="mt-9 flex flex-col items-center gap-5 rounded-3xl border border-line bg-surface/50 px-5 py-14 text-center text-muted">{children}</div>
 }
 
-const SESSION_FILTERS = ['Dublado', 'Legendado', 'Nacional', 'VIP', 'Laser', 'Dolby', 'XD', 'D-Box', '3D', 'Tarde', 'Noite']
-
 function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selection) => void }) {
   const [selected, setSelected] = useState('')
   const [byTime, setByTime] = useState(false)
@@ -125,7 +123,7 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
     .filter((film) => (filters.length ? next : all).some((s) => s.filmId === film.id))
     .map((film) => ({ film, times: next.filter((s) => s.filmId === film.id) }))
   const premiereHits = query.trim().length >= 2 ? matchFilm(program.premieres, query).filter((film) => !filmIds.has(film.id)) : []
-  const offered = SESSION_FILTERS.filter((key) => all.some((s) => !isPast(s.date, s.time) && sessionMatches(s, [key])))
+  const offered = offeredFilters(all.filter((s) => !isPast(s.date, s.time)))
   const sessions = next.filter((s) => filmIds.has(s.filmId)).flatMap((s) => {
     const film = filmById.get(s.filmId)
     return film ? [{ ...s, film }] : []

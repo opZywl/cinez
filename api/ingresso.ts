@@ -153,6 +153,7 @@ interface RawSession {
   time?: string | null
   room?: string
   type?: string[]
+  types?: { name?: string; alias?: string; display?: boolean }[]
   price?: number
   siteURL?: string
   enabled?: boolean
@@ -301,8 +302,20 @@ function toFilm(movie: RawMovie, details: RawMovie = movie): FilmeIngresso {
   }
 }
 
+const ALIAS: Record<string, string> = { Vip: 'VIP', 'D-Box': 'D-BOX', 'Infinity Vision': 'INFINITY VISION' }
+const isFormat = (value: string): value is Formato => (FORMATS as readonly string[]).includes(value)
+
+function sessionTags(raw: RawSession) {
+  const listed = raw.types?.filter((t) => t.display !== false && t.name && t.name !== 'Normal' && !isFormat(t.name))
+  const names = listed?.length
+    ? listed.map((t) => t.alias?.trim() || t.name!.trim())
+    : (raw.type ?? []).filter((t) => t !== 'Normal' && !isFormat(t)).map((t) => ALIAS[t] ?? t)
+  return [...new Set(names.filter(Boolean))]
+}
+
 function toSession(raw: RawSession, filmId: string, cinemaId: string, room: string, day: string): SessaoIngresso {
-  const types = raw.type ?? []
+  const named = raw.types?.map((t) => t.name).filter((name): name is string => !!name) ?? []
+  const types = raw.type?.length ? raw.type : named
   const start = raw.realDate?.localDate ?? raw.date?.localDate
   const time = raw.time || raw.realDate?.hour || raw.date?.hour || start?.slice(11, 16)
   if (!time || !/^([01]\d|2[0-3]):[0-5]\d/.test(time)) throw new ContractError('session.time')
@@ -315,7 +328,7 @@ function toSession(raw: RawSession, filmId: string, cinemaId: string, room: stri
     time: time.slice(0, 5),
     room: room || raw.room || '',
     format: FORMATS.find((f) => types.includes(f)) ?? 'Legendado',
-    tags: types.filter((t) => t !== 'Normal' && !FORMATS.some((f) => f === t)).map((t) => (t === 'Vip' ? 'VIP' : t)),
+    tags: sessionTags(raw),
     price: raw.price && raw.price > 0 ? Math.round(raw.price * 100) / 100 : undefined,
     buyUrl: raw.siteURL || undefined,
     soldOut: raw.enabled === false || undefined,

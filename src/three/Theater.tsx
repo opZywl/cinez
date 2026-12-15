@@ -59,7 +59,7 @@ export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE
         <Seats occupied={occupied} blocked={blocked} selected={selected} interactive={interactive} mood={mood} onSeatClick={onSeatClick} />
         {interactive && <SeatLabels occupied={occupied} blocked={blocked} selected={selected} />}
         <CameraRig />
-        {interactive && <HoverLabel occupied={occupied} blocked={blocked} selected={selected} mood={mood} />}
+        {interactive && <HoverLabel occupied={occupied} blocked={blocked} selected={selected} />}
       </LayoutContext>
     </Canvas>
     {trailer && <ScreenTrailer trailer={trailer} />}
@@ -101,7 +101,7 @@ function ScreenTrailer({ trailer }: { trailer: string }) {
   )
 }
 
-function HoverLabel({ occupied, blocked, selected, mood }: { occupied: Set<string>; blocked: Set<string>; selected: string[]; mood: RoomMood }) {
+function HoverLabel({ occupied, blocked, selected }: { occupied: Set<string>; blocked: Set<string>; selected: string[] }) {
   const layout = useLayout()
   const hovered = useScene((s) => s.hovered)
   const mode = useScene((s) => s.mode)
@@ -109,7 +109,7 @@ function HoverLabel({ occupied, blocked, selected, mood }: { occupied: Set<strin
   const seat = hovered ? layout.byId.get(hovered) : undefined
   if (!seat || mode !== 'overview') return null
   const status = selected.includes(seat.id) ? 'Selecionada' : occupied.has(seat.id) ? 'Ocupada' : blocked.has(seat.id) ? 'Bloqueada' : 'Disponível'
-  const kind = mood.vipSeats && (seat.kind === 'comum' || seat.kind === 'casal' || seat.kind === 'duplo') ? 'Poltrona VIP' : seatKindLabel(seat)
+  const kind = seat.note || seatKindLabel(seat)
   return (
     <Html
       position={[seat.position[0], seat.position[1] + 1.75, seat.position[2]]}
