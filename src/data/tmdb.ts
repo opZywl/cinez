@@ -176,7 +176,7 @@ export function useNowPlaying(enabled = true) {
   }
   return q
 }
-export const useUpcoming = () => useQuery({ queryKey: ['upcoming'], queryFn: fetchUpcoming, enabled: BASE_URL === '/' })
+export const useUpcoming = (enabled = true) => useQuery({ queryKey: ['upcoming'], queryFn: fetchUpcoming, enabled: enabled && BASE_URL === '/' })
 
 export function useFilm(id: string | undefined) {
   return useQuery({

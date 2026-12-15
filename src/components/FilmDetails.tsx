@@ -102,9 +102,14 @@ export function FilmDetails({ film, date, trailer, inRoom, cinemaId, onClose }: 
               {!scene && !watching && <Poster film={film} bare className="w-28 shrink-0 shadow-xl sm:w-44" />}
               <div>
                 <h2 className="headline pr-8 text-3xl sm:text-4xl">{film.title}</h2>
+                {film.originalTitle && <p className="mt-1 text-sm text-subtle">{film.originalTitle}</p>}
                 <FilmMeta film={film} />
+                {(film.country || film.distributor || film.presale || film.reexhibition) && (
+                  <p className="mt-2 text-sm text-subtle">{[film.presale && 'Pré-venda', film.reexhibition && 'Reexibição', film.country, film.distributor].filter(Boolean).join(' · ')}</p>
+                )}
                 {film.tagline && <p className="serif-accent mt-5 text-lg text-accent-soft">{film.tagline}</p>}
                 <p className="mt-3 text-sm leading-relaxed text-muted">{film.overview}</p>
+                {film.ratingNote && <p className="mt-2 text-sm text-muted">{film.ratingNote}</p>}
                 {film.director && <p className="mt-3 text-sm"><span className="mr-2 text-subtle">Direção</span>{film.director}</p>}
                 {!!film.cast.length && <p className="mt-1 text-sm"><span className="mr-2 text-subtle">Elenco</span>{film.cast.join(', ')}</p>}
                 {film.trailer && <Button variant="ghost" size="sm" className="mt-4" onClick={() => setWatching(!watching)}>
@@ -125,10 +130,15 @@ export function FilmDetails({ film, date, trailer, inRoom, cinemaId, onClose }: 
                   <>
                     <DayPicker days={program.days} value={day} onSelect={setDay} />
                     <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {times.map((s) => (
-                        <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} className="group min-w-0 rounded-xl border border-line bg-raised p-3 transition hover:border-accent/60 hover:bg-accent/10">
+                      {times.map((s) => s.soldOut ? (
+                        <div key={s.id} title={s.blockMessage || 'Sessão lotada'} className="min-w-0 rounded-xl border border-line bg-raised p-3 opacity-60">
+                          <span className="flex items-center justify-between text-lg font-semibold text-muted line-through">{s.time}</span>
+                          <span className="block text-xs text-muted">Lotada · {sessionLabel(s)}</span>
+                        </div>
+                      ) : (
+                        <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} title={s.midnightMessage} className="group min-w-0 rounded-xl border border-line bg-raised p-3 transition hover:border-accent/60 hover:bg-accent/10">
                           <span className="flex items-center justify-between text-lg font-semibold text-accent">{s.time}<ArrowUpRight size={16} /></span>
-                          <span className="block text-xs text-muted">{sessionLabel(s)}</span>
+                          <span className="block text-xs text-muted">{sessionLabel(s)}{s.midnightMessage ? ' · madrugada' : ''}</span>
                         </Link>
                       ))}
                     </div>

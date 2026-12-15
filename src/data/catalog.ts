@@ -23,6 +23,15 @@ export interface Film {
   screen?: string
   logo?: string
   trailer?: string
+  originalTitle?: string
+  country?: string
+  distributor?: string
+  premiere?: string
+  presale?: boolean
+  comingSoon?: boolean
+  reexhibition?: boolean
+  ratingNote?: string
+  pageUrl?: string
   score?: number
   releaseDate?: string
   palette: Palette
@@ -42,6 +51,10 @@ export interface Session {
   tags?: string[]
   price?: number
   buyUrl?: string
+  soldOut?: boolean
+  blockMessage?: string
+  midnightMessage?: string
+  seatSelection?: boolean
 }
 
 export const roomLabel = (room: number | string) => (typeof room === 'number' ? `Sala ${room}` : room)

@@ -14,16 +14,26 @@ export type Formato = (typeof FORMATS)[number]
 export interface FilmeIngresso {
   id: string
   title: string
+  originalTitle?: string
   overview?: string
   genres: string[]
   duration?: number
   rating?: string
+  ratingNote?: string
   year?: number
+  country?: string
+  distributor?: string
   director?: string
   cast: string[]
   poster?: string
   screen?: string
   trailer?: string
+  premiere?: string
+  presale?: boolean
+  comingSoon?: boolean
+  reexhibition?: boolean
+  pageUrl?: string
+  tags?: string[]
 }
 
 export interface SessaoIngresso {
@@ -38,11 +48,44 @@ export interface SessaoIngresso {
   tags: string[]
   price?: number
   buyUrl?: string
+  soldOut?: boolean
+  blockMessage?: string
+  midnightMessage?: string
+  seatSelection?: boolean
+}
+
+export interface CinemaAoVivo {
+  id: string
+  name: string
+  chain: string
+  cityId: string
+  city: string
+  address: string
+  phone?: string
+  rooms?: number
+  lat?: number
+  lng?: number
+  url?: string
+  bomboniere?: boolean
+}
+
+export interface Catalogo {
+  films: FilmeIngresso[]
+  premieres: FilmeIngresso[]
+  highlights: string[]
+  theaters: CinemaAoVivo[]
+}
+
+export interface Estado {
+  uf: string
+  name: string
+  cities: { id: string; name: string }[]
 }
 
 export interface Programacao {
   films: FilmeIngresso[]
   sessions: SessaoIngresso[]
+  theater?: CinemaAoVivo
 }
 
 export interface SessaoDetalhe {
@@ -81,16 +124,28 @@ export interface MapaAssentos {
 interface RawMovie {
   id: string
   title: string
+  originalTitle?: string
   synopsis?: string
   cast?: string
   director?: string
   duration?: string | number
   contentRating?: string
   releaseYear?: string | number
+  countryOrigin?: string
+  distributor?: string
   genres?: string[]
+  tags?: string[]
   images?: { url: string; type: string }[]
   trailers?: { url?: string }[]
   rooms?: { name: string; sessions?: RawSession[] }[]
+  inPreSale?: boolean
+  isReexhibition?: boolean
+  isComingSoon?: boolean
+  isPlaying?: boolean
+  premiereDate?: { localDate?: string }
+  siteURL?: string
+  ratingDescriptors?: string[]
+  ratingDetails?: { description?: string }
 }
 
 interface RawSession {
@@ -101,10 +156,39 @@ interface RawSession {
   price?: number
   siteURL?: string
   enabled?: boolean
+  blockMessage?: string
+  midnightMessage?: string
+  hasSeatSelection?: boolean
   date?: { localDate?: string; hour?: string }
   realDate?: { localDate?: string; hour?: string }
   theater?: { id?: string | number }
   event?: RawMovie
+}
+
+interface RawTheater {
+  id: string | number
+  name: string
+  cityId?: string | number
+  cityName?: string
+  corporation?: string
+  address?: string
+  number?: string
+  neighborhood?: string
+  telephones?: string[]
+  totalRooms?: number
+  geolocation?: { lat?: number; lng?: number }
+  siteURL?: string
+  properties?: { hasBomboniere?: boolean }
+}
+
+interface RawHighlight {
+  event?: RawMovie
+}
+
+interface RawState {
+  name?: string
+  uf?: string
+  cities?: { id?: string | number; name?: string }[]
 }
 
 interface RawDay {
@@ -161,7 +245,13 @@ async function request<T>(url: string): Promise<T> {
 }
 
 const get = <T>(path: string) => request<T>(`${API}${path}`)
+const content = <T>(path: string) => request<T>(`${API}${path}${path.includes('?') ? '&' : '?'}partnership=${PARTNER}`)
 const sales = <T>(path: string) => request<T>(`${SALES}${path}`)
+
+function asList<T>(value: T[] | { items?: T[] } | null | undefined): T[] {
+  if (Array.isArray(value)) return value
+  return value?.items ?? []
+}
 
 function rating(value = '') {
   if (/livre/i.test(value)) return 'L'
@@ -174,20 +264,40 @@ const image = (movie: RawMovie | undefined, type: string) => movie?.images?.find
 const youtube = (movie: RawMovie | undefined) =>
   movie?.trailers?.map((t) => t.url?.match(/(?:v=|embed\/|youtu\.be\/)([\w-]{11})/)?.[1]).find(Boolean)
 
+const text = (value?: string) => value?.trim() || undefined
+const dayOf = (value?: { localDate?: string }) => value?.localDate?.slice(0, 10) || undefined
+
 function toFilm(movie: RawMovie, details: RawMovie = movie): FilmeIngresso {
+  const original = text(details.originalTitle ?? movie.originalTitle)
+  const described = text(details.ratingDetails?.description ?? movie.ratingDetails?.description)
+  const descriptors = (details.ratingDescriptors ?? movie.ratingDescriptors)?.filter(Boolean).join(', ')
+  const note = described && !/verifique|consulte/i.test(described) ? described : descriptors
+  const playing = details.isPlaying ?? movie.isPlaying
+  const soon = details.isComingSoon ?? movie.isComingSoon
+  const tags = (movie.tags?.length ? movie.tags : details.tags)?.filter(Boolean)
   return {
     id: `ig-${movie.id}`,
     title: movie.title,
-    overview: details.synopsis?.trim() || undefined,
+    originalTitle: original && original.localeCompare(movie.title, 'pt-BR', { sensitivity: 'base' }) ? original : undefined,
+    overview: text(details.synopsis ?? movie.synopsis),
     genres: movie.genres?.length ? movie.genres : details.genres ?? [],
     duration: Number(movie.duration ?? details.duration) || undefined,
     rating: rating(movie.contentRating ?? details.contentRating),
+    ratingNote: note,
     year: Number(movie.releaseYear ?? details.releaseYear) || undefined,
-    director: details.director?.trim() || undefined,
-    cast: people(details.cast).slice(0, 4),
+    country: text(details.countryOrigin ?? movie.countryOrigin),
+    distributor: text(details.distributor ?? movie.distributor),
+    director: text(details.director ?? movie.director),
+    cast: people(details.cast || movie.cast).slice(0, 4),
     poster: image(movie, 'PosterPortrait') ?? image(details, 'PosterPortrait'),
     screen: image(movie, 'PosterHorizontal') ?? image(details, 'PosterHorizontal'),
     trailer: youtube(movie) ?? youtube(details),
+    premiere: dayOf(details.premiereDate ?? movie.premiereDate),
+    presale: (details.inPreSale ?? movie.inPreSale) || undefined,
+    comingSoon: soon === true || playing === false ? true : undefined,
+    reexhibition: (details.isReexhibition ?? movie.isReexhibition) || undefined,
+    pageUrl: details.siteURL || movie.siteURL || undefined,
+    tags: tags?.length ? tags : undefined,
   }
 }
 
@@ -208,15 +318,79 @@ function toSession(raw: RawSession, filmId: string, cinemaId: string, room: stri
     tags: types.filter((t) => t !== 'Normal' && !FORMATS.some((f) => f === t)).map((t) => (t === 'Vip' ? 'VIP' : t)),
     price: raw.price && raw.price > 0 ? Math.round(raw.price * 100) / 100 : undefined,
     buyUrl: raw.siteURL || undefined,
+    soldOut: raw.enabled === false || undefined,
+    blockMessage: raw.enabled === false ? text(raw.blockMessage) : undefined,
+    midnightMessage: text(raw.midnightMessage),
+    seatSelection: raw.hasSeatSelection || undefined,
+  }
+}
+
+function toTheater(raw: RawTheater): CinemaAoVivo {
+  const street = [raw.address, raw.number].filter(Boolean).join(', ')
+  const area = [raw.neighborhood, raw.cityName].filter(Boolean).join(', ')
+  return {
+    id: String(raw.id),
+    name: raw.name,
+    chain: raw.corporation || raw.name,
+    cityId: String(raw.cityId ?? ''),
+    city: raw.cityName ?? '',
+    address: area ? `${street} · ${area}` : street,
+    phone: raw.telephones?.map((p) => p.trim()).find(Boolean),
+    rooms: raw.totalRooms || undefined,
+    lat: raw.geolocation?.lat,
+    lng: raw.geolocation?.lng,
+    url: raw.siteURL,
+    bomboniere: raw.properties?.hasBomboniere || undefined,
+  }
+}
+
+async function optional<T>(path: string): Promise<T | undefined> {
+  try {
+    return await content<T>(path)
+  } catch {
+    return undefined
+  }
+}
+
+async function catalogo(cityId: string): Promise<Catalogo> {
+  const [now, soon, highlights, theaters] = await Promise.all([
+    optional<RawMovie[] | { items?: RawMovie[] }>(`/templates/nowplaying/${cityId}`),
+    optional<RawMovie[] | { items?: RawMovie[] }>(`/templates/soon/${cityId}`),
+    optional<RawHighlight[]>(`/templates/highlights/${cityId}`),
+    optional<RawTheater[]>(`/theaters/city/${cityId}`),
+  ])
+  const films = asList(now).filter((m) => m?.id && m.title).map((m) => toFilm(m))
+  const playing = new Set(films.map((f) => f.id))
+  const premieres = asList(soon)
+    .filter((m) => m?.id && m.title && !playing.has(`ig-${m.id}`))
+    .map((m) => toFilm(m))
+  return {
+    films,
+    premieres,
+    highlights: (highlights ?? []).flatMap((h) => (h.event?.id ? [`ig-${h.event.id}`] : [])),
+    theaters: (theaters ?? []).filter((t) => t?.id && t.name).map(toTheater),
   }
 }
 
 async function programacao(cinemaId: string): Promise<Programacao> {
-  const cinema = CINEMAS.find((c) => c.id === cinemaId)
-  if (!cinema) throw new Upstream(404)
+  const known = CINEMAS.find((c) => c.id === cinemaId)
+  const live = await optional<RawTheater[] | RawTheater>(`/theaters/${cinemaId}`)
+  const theaters = Array.isArray(live) ? live : live ? [live] : []
+  const theater = theaters.find((t) => String(t.id) === cinemaId) ?? theaters[0]
+  const cityId = known?.cityId || (theater?.cityId != null ? String(theater.cityId) : '')
+  if (!cityId) throw new Upstream(404)
+  const cinema = known ?? {
+    id: String(theater?.id ?? cinemaId),
+    cityId,
+    name: theater?.name ?? '',
+    chain: theater?.corporation ?? '',
+    place: theater?.name ?? '',
+    city: theater?.cityName ?? '',
+    address: '',
+  }
   const [days, events] = await Promise.all([
-    get<RawDay[]>(`/sessions/city/${cinema.cityId}/theater/${cinema.id}/partnership/${PARTNER}`),
-    get<RawMovie[] | { items?: RawMovie[] }>(`/events/city/${cinema.cityId}/partnership/${PARTNER}`).catch(() => []),
+    get<RawDay[]>(`/sessions/city/${cityId}/theater/${cinema.id}/partnership/${PARTNER}`),
+    get<RawMovie[] | { items?: RawMovie[] }>(`/events/city/${cityId}/partnership/${PARTNER}`).catch(() => []),
   ])
   const details = new Map((Array.isArray(events) ? events : events.items ?? []).map((e) => [e.id, e]))
   const films = new Map<string, FilmeIngresso>()
@@ -228,7 +402,6 @@ async function programacao(cinemaId: string): Promise<Programacao> {
       films.set(movie.id, film)
       for (const room of movie.rooms ?? []) {
         for (const raw of room.sessions ?? []) {
-          if (raw.enabled === false) continue
           sessions.push(toSession(raw, film.id, cinema.id, room.name, day.date))
           shows.set(film.id, (shows.get(film.id) ?? 0) + 1)
         }
@@ -237,16 +410,16 @@ async function programacao(cinemaId: string): Promise<Programacao> {
   }
   sessions.sort((a, b) => a.day.localeCompare(b.day) || `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
   const ranked = [...films.values()].sort((a, b) => (shows.get(b.id) ?? 0) - (shows.get(a.id) ?? 0))
-  return { films: ranked, sessions }
+  return { films: ranked, sessions, theater: theater ? toTheater(theater) : undefined }
 }
 
 async function sessao(id: string): Promise<SessaoDetalhe> {
   const raw = await get<RawSession>(`/sessions/${id}/partnership/${PARTNER}`)
-  const cinema = CINEMAS.find((c) => c.id === String(raw.theater?.id))
-  if (!cinema || !raw.event) throw new Upstream(404)
+  const cinemaId = String(raw.theater?.id ?? '')
+  if (!cinemaId || !raw.event) throw new Upstream(404)
   const film = toFilm(raw.event)
   const day = raw.date?.localDate?.slice(0, 10) ?? ''
-  return { film, session: toSession(raw, film.id, cinema.id, raw.room ?? '', day) }
+  return { film, session: toSession(raw, film.id, cinemaId, raw.room ?? '', day) }
 }
 
 const SEAT_STATUS: Record<string, StatusAssento> = {
@@ -387,13 +560,13 @@ async function salesSession(id: string) {
 
 async function assentos(id: string): Promise<MapaAssentos> {
   const info = await salesSession(id)
-  const cinema = CINEMAS.find((c) => c.id === String(info.theatre?.id))
-  if (!cinema) throw new Upstream(404)
+  const cinemaId = String(info.theatre?.id ?? '')
+  if (!cinemaId) throw new Upstream(404)
   const section = info.sections?.find((s) => s.hasSeatSelection !== false) ?? info.sections?.[0]
   const seatSelection = !!section && info.hasSeatSelection !== false && section.hasSeatSelection !== false
   const base = {
     sessionId: `ig-${id}`,
-    cinemaId: cinema.id,
+    cinemaId,
     sectionId: section ? String(section.id) : '',
     maxTickets: Math.max(1, Math.min(10, Number(info.maxTickets) || 8)),
   }
@@ -401,6 +574,44 @@ async function assentos(id: string): Promise<MapaAssentos> {
   const map = await sales<RawSeatMap>(`/sessions/${id}/sections/${section.id}/seats`)
   const layout = toSeatMap(map, id)
   return { ...base, ...layout, updatedAt: new Date().toISOString(), seatSelection: true }
+}
+
+const REGION_CITIES = ['14', '195']
+
+function dedupeFilms(films: FilmeIngresso[]) {
+  const map = new Map<string, FilmeIngresso>()
+  for (const film of films) if (!map.has(film.id)) map.set(film.id, film)
+  return [...map.values()]
+}
+
+function toStates(raw: RawState[]): Estado[] {
+  return raw
+    .map((state) => ({
+      uf: state.uf?.trim() ?? '',
+      name: state.name?.trim() ?? '',
+      cities: (state.cities ?? [])
+        .filter((city) => city.id != null && city.name?.trim())
+        .map((city) => ({ id: String(city.id), name: city.name!.trim() }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    }))
+    .filter((state) => state.uf && state.name && state.cities.length)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+}
+
+async function estados() {
+  return toStates(await content<RawState[]>('/states'))
+}
+
+async function regiao(): Promise<Catalogo> {
+  const cities = await Promise.all(REGION_CITIES.map((city) => catalogo(city)))
+  const films = dedupeFilms(cities.flatMap((c) => c.films))
+  const playing = new Set(films.map((f) => f.id))
+  return {
+    films,
+    premieres: dedupeFilms(cities.flatMap((c) => c.premieres)).filter((f) => !playing.has(f.id)),
+    highlights: [...new Set(cities.flatMap((c) => c.highlights))],
+    theaters: cities.flatMap((c) => c.theaters),
+  }
 }
 
 const CACHE = 'public, s-maxage=300, stale-while-revalidate=1800'
@@ -419,9 +630,22 @@ export default async function handler(req: Request) {
   const url = new URL(req.url)
   const path = url.searchParams.get('__path') ?? url.pathname.replace(/^.*?\/api\/ingresso\/?/, '')
   const [kind, id = ''] = path.split('/')
+  if ((kind === 'regiao' || kind === 'estados') && !id) {
+    try {
+      return json(kind === 'estados' ? await estados() : await regiao())
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'ingresso.error', kind, reason: error instanceof Error ? error.name : 'unknown' }))
+      return json({ error: 'Programação indisponível no momento' }, 502)
+    }
+  }
   if (!/^\d{1,12}$/.test(id)) return json({ error: 'Não encontrado' }, 404)
   const seats = kind === 'assentos' || kind === 'conferencia'
   try {
+    if (kind === 'catalogo') return json(await catalogo(id))
+    if (kind === 'cinemas') {
+      const raw = await optional<RawTheater[]>(`/theaters/city/${id}`)
+      return json((raw ?? []).filter((t) => t?.id && t.name).map(toTheater))
+    }
     if (kind === 'programacao') return json(await programacao(id))
     if (kind === 'sessao') return json(await sessao(id))
     if (kind === 'assentos') return json(await assentos(id), 200, 'public, max-age=0, s-maxage=8, must-revalidate')

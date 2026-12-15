@@ -421,13 +421,13 @@ function SessionPicker({ film, session, onChange }: { film: Film; session: Sessi
           <button
             key={s.id}
             aria-pressed={s.id === session.id}
-            disabled={isPast(s.date, s.time)}
+            disabled={isPast(s.date, s.time) || s.soldOut}
             onClick={() => onChange(s.id)}
-            title={sessionLabel(s)}
-            aria-label={`${s.time}, ${sessionLabel(s)}`}
+            title={[sessionLabel(s), s.midnightMessage, s.soldOut ? s.blockMessage || 'Sessão lotada' : ''].filter(Boolean).join(' · ')}
+            aria-label={`${s.time}, ${s.soldOut ? 'lotada, ' : ''}${sessionLabel(s)}`}
             className="flex h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-muted transition hover:bg-raised disabled:opacity-35 aria-pressed:bg-accent/15 aria-pressed:font-semibold aria-pressed:text-accent sm:px-3"
           >
-            {s.time}<span className="text-[9.5px] font-semibold tracking-wide opacity-65">{sessionTag(s)}</span>
+            {s.time}<span className="text-[9.5px] font-semibold tracking-wide opacity-65">{s.soldOut ? 'Lotada' : sessionTag(s)}</span>
           </button>
         ))}
       </Scroller>

@@ -7,6 +7,10 @@ export interface Cinema {
   city: string
   address: string
   url?: string
+  phone?: string
+  rooms?: number
+  lat?: number
+  lng?: number
 }
 
 export const CINEMAS: Cinema[] = [

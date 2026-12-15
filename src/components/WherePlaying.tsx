@@ -1,9 +1,9 @@
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { CINEMAS } from '../data/cinemas'
 import { sessionLabel, type Session } from '../data/catalog'
 import { scheduleOptions } from '../data/ingresso'
+import { DEMO_CINEMA, useCinemas } from '../data/program'
 import { isPast } from '../lib/format'
 import { useCinemaStore } from '../store/cinema'
 import { DayPicker } from './FilmDetails'
@@ -24,7 +24,8 @@ function matches(s: Session, filter: Filter) {
 }
 
 export default function WherePlaying({ filmId, date }: { filmId: string; date?: string }) {
-  const queries = useQueries({ queries: CINEMAS.map((c) => scheduleOptions(c.id)) })
+  const cinemas = useCinemas().list.filter((c) => c.id !== DEMO_CINEMA.id)
+  const queries = useQueries({ queries: cinemas.map((c) => scheduleOptions(c.id)) })
   const [picked, setPicked] = useState(date)
   const [active, setActive] = useState<Filter[]>([])
   const setCinema = useCinemaStore((s) => s.setCinema)
@@ -50,8 +51,8 @@ export default function WherePlaying({ filmId, date }: { filmId: string; date?: 
         ))}
         {!!active.length && <button className="px-2 text-sm text-accent hover:underline" onClick={() => setActive([])}>Limpar filtros</button>}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-live="polite">
-        {CINEMAS.map((cinema, i) => {
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
+        {cinemas.map((cinema, i) => {
           const query = queries[i]
           const times = sessions[i].filter((s) => dayOf(s) === day && active.every((key) => matches(s, key)))
           return (
@@ -62,11 +63,17 @@ export default function WherePlaying({ filmId, date }: { filmId: string; date?: 
                 <p className="text-sm text-muted">Programação indisponível. <button className="text-accent hover:underline" onClick={() => query.refetch()}>Tentar de novo</button></p>
               ) : !times.length ? <p className="text-sm text-muted">{active.length ? 'Sem sessões com esses filtros.' : 'Sem sessões nesse dia.'}</p> : (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-                  {times.map((s) => (
+                  {times.map((s) => s.soldOut ? (
+                    <div key={s.id} title={s.blockMessage || 'Sessão lotada'} className="rounded-xl border border-line p-2 opacity-60">
+                      <span className="font-semibold text-muted line-through tabular-nums">{s.time}</span>
+                      <span className="block text-xs text-muted">Lotada</span>
+                    </div>
+                  ) : (
                     <Link key={s.id} to={`/compra/${s.id}/assentos`} viewTransition onClick={() => setCinema(cinema.id)}
+                      title={s.midnightMessage}
                       className="rounded-xl border border-line bg-elevated p-2 transition hover:border-accent/60 hover:bg-accent/10">
                       <span className="font-semibold text-accent tabular-nums">{s.time}</span>
-                      <span className="block text-xs text-muted">{sessionLabel(s)}</span>
+                      <span className="block text-xs text-muted">{sessionLabel(s)}{s.midnightMessage ? ' · madrugada' : ''}</span>
                     </Link>
                   ))}
                 </div>

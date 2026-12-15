@@ -13,6 +13,8 @@ test('compara cinemas, filtra sessões e recupera uma poltrona perdida na confer
   const session = details('1061')
   const map = { ...toSeatMap(max), seatSelection: true, maxTickets: 8, sessionId: session.id, cinemaId: '1061', sectionId: '1', updatedAt: new Date().toISOString() }
   await page.route('**/api/tmdb/**', (route) => route.fulfill({ status: 503 }))
+  await page.route('**/api/ingresso/estados', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/ingresso/catalogo/**', (route) => route.fulfill({ json: { films: [], premieres: [], highlights: [], theaters: [] } }))
   await page.route('**/api/ingresso/programacao/*', (route) => {
     const cinemaId = route.request().url().split('/').at(-1)!
     const base = details(cinemaId)

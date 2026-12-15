@@ -84,3 +84,134 @@ it('distingue sessão sem lugar marcado de erro da integração', async () => {
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ seatSelection: false, seats: [] })
 })
+
+const event = {
+  id: '25347',
+  title: 'Vingadores: Doutor Destino',
+  originalTitle: 'Avengers: Doomsday',
+  countryOrigin: 'Estados Unidos',
+  contentRating: '12 anos',
+  duration: '165',
+  synopsis: 'A terra enfrenta o Doutor Destino.',
+  cast: 'Pedro Pascal, Vanessa Kirby',
+  director: 'Anthony Russo',
+  distributor: 'Disney',
+  inPreSale: true,
+  isComingSoon: true,
+  premiereDate: { localDate: '2026-12-16T00:00:00+00:00' },
+  siteURL: 'https://www.ingresso.com/filme/vingadores-doutor-destino',
+  genres: ['Ação'],
+  ratingDescriptors: ['Violência'],
+  ratingDetails: { description: 'Violência e tensão.' },
+  images: [{ type: 'PosterPortrait', url: 'https://ingresso-a.akamaihd.net/poster.webp' }],
+  trailers: [{ url: 'https://www.youtube.com/watch?v=95SBXI0ijY0' }],
+  tags: ['Pré-venda'],
+}
+
+const theater = {
+  id: '1524',
+  name: 'Cinépolis Shopping Galleria Campinas',
+  cityId: '14',
+  cityName: 'Campinas',
+  corporation: 'Cinépolis',
+  address: 'Rodovia Dom Pedro I',
+  number: '500',
+  neighborhood: 'Jardim Nilópolis',
+  telephones: ['(19) 3000-0000'],
+  totalRooms: 5,
+  geolocation: { lat: -22.9, lng: -47.1 },
+  siteURL: 'https://www.ingresso.com/cinema/galleria',
+  properties: { hasBomboniere: true },
+}
+
+it('publica em cartaz, estreias, destaques e todos os cinemas da cidade', async () => {
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes('/templates/nowplaying/')) return Response.json([event])
+    if (url.includes('/templates/soon/')) return Response.json({ items: [{ ...event, id: '900', title: 'Estreia', isPlaying: false }] })
+    if (url.includes('/templates/highlights/')) return Response.json([{ event, showtimes: [{ name: theater.name }] }])
+    if (url.includes('/theaters/city/')) return Response.json([theater])
+    return Response.json([])
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const response = await call('catalogo/14')
+  expect(response.status).toBe(200)
+  const body = await response.json()
+  expect(body.films[0]).toMatchObject({
+    id: 'ig-25347',
+    originalTitle: 'Avengers: Doomsday',
+    country: 'Estados Unidos',
+    distributor: 'Disney',
+    premiere: '2026-12-16',
+    presale: true,
+    ratingNote: 'Violência e tensão.',
+    pageUrl: event.siteURL,
+  })
+  expect(body.premieres[0]).toMatchObject({ id: 'ig-900', comingSoon: true })
+  expect(body.highlights).toEqual(['ig-25347'])
+  expect(body.theaters[0]).toMatchObject({ id: '1524', phone: '(19) 3000-0000', rooms: 5, cityId: '14' })
+  const urls = fetchMock.mock.calls.map((c) => String(c[0]))
+  expect(urls.some((u) => u.includes('/templates/nowplaying/14?partnership=home'))).toBe(true)
+  expect(urls.some((u) => u.includes('/templates/soon/14?partnership=home'))).toBe(true)
+  expect(urls.some((u) => u.includes('/templates/highlights/14?partnership=home'))).toBe(true)
+  expect(urls.some((u) => u.includes('/theaters/city/14?partnership=home'))).toBe(true)
+})
+
+it('lista os estados com as cidades em ordem', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    expect(String(url)).toContain('/states?partnership=home')
+    return Response.json([
+      { name: 'São Paulo', uf: 'SP', cities: [{ id: 1, name: 'São Paulo' }, { id: '14', name: 'Campinas' }] },
+      { name: 'Acre', uf: 'AC', cities: [] },
+    ])
+  }))
+  const response = await call('estados')
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual([
+    { uf: 'SP', name: 'São Paulo', cities: [{ id: '14', name: 'Campinas' }, { id: '1', name: 'São Paulo' }] },
+  ])
+})
+
+it('mantém sessão lotada, aviso de madrugada e ficha do cinema', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/sessions/')) {
+      return Response.json([{
+        date: '2099-01-02',
+        movies: [{
+          id: '9',
+          title: 'Lotado',
+          genres: ['Drama'],
+          contentRating: '14 anos',
+          rooms: [{
+            name: 'Sala 1',
+            sessions: [{
+              id: '55',
+              price: 32,
+              type: ['Legendado'],
+              time: '00:10',
+              enabled: false,
+              blockMessage: 'Sessão lotada.',
+              midnightMessage: 'Essa sessão ocorrerá na madrugada.',
+              hasSeatSelection: true,
+              siteURL: 'https://checkout.ingresso.com/?sessionId=55',
+              date: { localDate: '2099-01-02T00:10:00-03:00', hour: '00:10' },
+            }],
+          }],
+        }],
+      }])
+    }
+    if (url.includes('/theaters/135')) return Response.json([theater, { ...theater, id: '135', cityId: '14' }])
+    return Response.json([])
+  }))
+  const response = await call('programacao/135')
+  expect(response.status).toBe(200)
+  const body = await response.json()
+  expect(body.sessions[0]).toMatchObject({
+    id: 'ig-55',
+    time: '00:10',
+    soldOut: true,
+    blockMessage: 'Sessão lotada.',
+    midnightMessage: 'Essa sessão ocorrerá na madrugada.',
+    seatSelection: true,
+  })
+  expect(body.theater).toMatchObject({ id: '135', rooms: 5 })
+})

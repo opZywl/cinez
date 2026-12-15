@@ -1,10 +1,13 @@
+import { useEffect } from 'react'
 import { HAS_API } from '../lib/base'
 import { isPast, toISODate } from '../lib/format'
 import { useCinemaStore } from '../store/cinema'
 import { CINEMA, nextDays, sessionsFor, type Film, type Session } from './catalog'
 import { CINEMAS, type Cinema } from './cinemas'
-import { useIngressoSchedule } from './ingresso'
-import { useNowPlaying } from './tmdb'
+import { toFilm as ingressoFilm, useCityCatalog, useIngressoSchedule } from './ingresso'
+import type { CinemaAoVivo, FilmeIngresso } from '../../api/ingresso.ts'
+import { queryClient, useNowPlaying } from './tmdb'
+import type { Catalogo } from '../../api/ingresso.ts'
 
 export const DEMO_CINEMA: Cinema = {
   id: 'cinez',
@@ -18,23 +21,91 @@ export const DEMO_CINEMA: Cinema = {
 
 export const AVAILABLE_CINEMAS = HAS_API ? [...CINEMAS, DEMO_CINEMA] : [DEMO_CINEMA]
 
-export const cinemaById = (id?: string) => AVAILABLE_CINEMAS.find((c) => c.id === id)
+export function cinemaById(id?: string) {
+  for (const [, data] of queryClient.getQueriesData<Catalogo>({ queryKey: ['ingresso', 'catalogo'] })) {
+    const live = data?.theaters.find((t) => t.id === id)
+    if (live) return fromTheater(live)
+  }
+  return AVAILABLE_CINEMAS.find((c) => c.id === id)
+}
 
-const isReal = (id?: string) => CINEMAS.some((c) => c.id === id) && HAS_API
+const isReal = (id?: string) => !!id && id !== DEMO_CINEMA.id && HAS_API
+
+function placeOf(t: CinemaAoVivo) {
+  let place = t.name.trim()
+  if (t.chain && place.toLowerCase().startsWith(t.chain.toLowerCase())) place = place.slice(t.chain.length).trim()
+  if (t.city && place.toLowerCase().endsWith(t.city.toLowerCase())) place = place.slice(0, -t.city.length).trim()
+  return place || t.name
+}
+
+function fromTheater(t: CinemaAoVivo): Cinema {
+  const known = CINEMAS.find((c) => c.id === t.id)
+  const live = { phone: t.phone, rooms: t.rooms, lat: t.lat, lng: t.lng, url: t.url ?? known?.url }
+  if (known) return { ...known, ...live }
+  return {
+    id: t.id,
+    cityId: t.cityId,
+    name: t.name,
+    chain: t.chain,
+    place: placeOf(t),
+    city: t.city,
+    address: t.address,
+    ...live,
+  }
+}
+
+export function useCinemas() {
+  const cityId = useCinemaStore((s) => s.cityId) || CINEMAS[0].cityId
+  const id = useCinemaStore((s) => s.cinemaId)
+  const setCinema = useCinemaStore((s) => s.setCinema)
+  const region = useCityCatalog(HAS_API ? cityId : undefined)
+  const theaters = region.data?.theaters ?? []
+  const list = theaters.length ? [...theaters.map(fromTheater), DEMO_CINEMA] : AVAILABLE_CINEMAS
+  useEffect(() => {
+    if (id === DEMO_CINEMA.id || !theaters.length || theaters.some((t) => t.id === id)) return
+    setCinema(theaters[0].id)
+  }, [theaters, id, setCinema])
+  return { list, cinema: list.find((c) => c.id === id) ?? list[0], region, cityId }
+}
 
 export function useCinema() {
-  const id = useCinemaStore((s) => s.cinemaId)
-  return cinemaById(id) ?? AVAILABLE_CINEMAS[0]
+  return useCinemas().cinema
 }
 
 export interface Program {
   cinema: Cinema
+  cinemas: Cinema[]
   status: 'loading' | 'ready' | 'error'
   source: string
   films: Film[]
+  premieres: Film[]
+  highlights: string[]
   days: string[]
   sessionsOn: (day: string) => Session[]
   retry: () => void
+}
+
+function fillFilm(film: Film, extra?: FilmeIngresso): Film {
+  if (!extra) return film
+  const missing = !film.overview || film.overview.startsWith('Sinopse ainda')
+  return {
+    ...film,
+    originalTitle: film.originalTitle ?? extra.originalTitle,
+    country: film.country ?? extra.country,
+    distributor: film.distributor ?? extra.distributor,
+    premiere: film.premiere ?? extra.premiere,
+    presale: film.presale ?? extra.presale,
+    comingSoon: film.comingSoon ?? extra.comingSoon,
+    reexhibition: film.reexhibition ?? extra.reexhibition,
+    ratingNote: film.ratingNote ?? extra.ratingNote,
+    pageUrl: film.pageUrl ?? extra.pageUrl,
+    poster: film.poster ?? extra.poster,
+    screen: film.screen ?? extra.screen,
+    trailer: film.trailer ?? extra.trailer,
+    director: film.director ?? extra.director,
+    overview: missing && extra.overview ? extra.overview : film.overview,
+    cast: film.cast.length ? film.cast : extra.cast,
+  }
 }
 
 const MAX_DAYS = 14
@@ -48,24 +119,36 @@ function daysWithSessions(sessions: Session[]) {
 }
 
 export function useProgram(): Program {
-  const cinema = useCinema()
-  const real = isReal(cinema.id)
+  const { cinema: selected, list, region } = useCinemas()
+  const real = isReal(selected.id)
   const demo = useNowPlaying(!real)
-  const remote = useIngressoSchedule(real ? cinema.id : undefined)
+  const remote = useIngressoSchedule(real ? selected.id : undefined)
+  const catalog = new Map([...(region.data?.films ?? []), ...(region.data?.premieres ?? [])].map((f) => [f.id, f]))
+  const highlights = region.data?.highlights ?? []
+  const premieres = (region.data?.premieres ?? []).map(ingressoFilm).sort((a, b) => (a.premiere ?? '9999').localeCompare(b.premiere ?? '9999'))
 
   if (!real) {
     const films = demo.data?.films ?? []
     const sessionsOn = (day: string) => films.flatMap((f) => sessionsFor(f, day)).sort(byTime)
     const days = nextDays(7).filter((d) => sessionsOn(d).some(upcoming))
-    return { cinema, status: 'ready', source: demo.data?.source ?? 'local', films, days, sessionsOn, retry: () => demo.refetch() }
+    return { cinema: selected, cinemas: list, status: 'ready', source: demo.data?.source ?? 'local', films, premieres: [], highlights: [], days, sessionsOn, retry: () => demo.refetch() }
   }
 
+  const live = remote.data?.theater
+  const cinema = live ? { ...selected, phone: live.phone ?? selected.phone, rooms: live.rooms ?? selected.rooms } : selected
+  const featured = new Set(highlights)
   const sessions = remote.data?.sessions ?? []
+  const films = (remote.data?.films ?? [])
+    .map((f) => fillFilm(f, catalog.get(f.id)))
+    .sort((a, b) => Number(featured.has(b.id)) - Number(featured.has(a.id)))
   return {
     cinema,
+    cinemas: list,
     status: remote.data ? 'ready' : remote.isError ? 'error' : 'loading',
     source: 'ingresso',
-    films: remote.data?.films ?? [],
+    films,
+    premieres,
+    highlights,
     days: daysWithSessions(sessions),
     sessionsOn: (day) => sessions.filter((s) => dayOf(s) === day),
     retry: () => remote.refetch(),

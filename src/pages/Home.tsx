@@ -3,7 +3,8 @@ import { ArrowRight, ArrowUpRight, Armchair, ChevronLeft, ChevronRight, CircleCh
 import { Link } from 'react-router'
 import { SNACKS, sessionLabel, sessionTag, type Film } from '../data/catalog'
 import type { Cinema } from '../data/cinemas'
-import { AVAILABLE_CINEMAS, DEMO_CINEMA, useProgram, type Program } from '../data/program'
+import { useStates } from '../data/ingresso'
+import { DEMO_CINEMA, useProgram, type Program } from '../data/program'
 import { useUpcoming } from '../data/tmdb'
 import { BASE_URL } from '../lib/base'
 import { brl, formatDayMonth, formatDuration, isPast } from '../lib/format'
@@ -35,26 +36,40 @@ export default function Home() {
         onSelect={(film, trailer) => setSelection({ film, trailer })}
       />
       <Schedule program={program} onSelect={setSelection} />
-      <Upcoming films={films} />
+      <Upcoming films={films} premieres={program.source === 'ingresso' ? program.premieres : undefined} onSelect={setSelection} />
       <Experience />
       {selection && <FilmDetails {...selection} cinemaId={cinema.id} onClose={() => setSelection(undefined)} />}
     </>
   )
 }
 
-function CinemaPicker({ current }: { current: Cinema }) {
+function CinemaPicker({ current, cinemas }: { current: Cinema; cinemas: Cinema[] }) {
   const setCinema = useCinemaStore((s) => s.setCinema)
-  if (AVAILABLE_CINEMAS.length < 2) return null
+  const setCity = useCinemaStore((s) => s.setCity)
+  const cityId = useCinemaStore((s) => s.cityId) || current.cityId
+  const { data: states } = useStates()
   return (
     <div className="mt-8">
-      <Scroller
+      {!!states?.length && (
+        <label className="mb-4 block max-w-xs">
+          <span className="sr-only">Cidade</span>
+          <select value={cityId} onChange={(e) => setCity(e.target.value)} className="select-themed h-11 w-full rounded-2xl border border-line bg-surface px-4 text-sm">
+            {states.map((state) => (
+              <optgroup key={state.uf} label={state.name}>
+                {state.cities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      )}
+      {cinemas.length > 1 && <Scroller
         label="Cinema"
         active={current.id}
         fade={36}
         className="-mx-5 sm:mx-0"
-        contentClassName="gap-2.5 px-5 py-1.5 sm:px-0 lg:grid lg:w-full lg:auto-cols-fr lg:grid-flow-col"
+        contentClassName="gap-2.5 px-5 py-1.5 sm:px-0"
       >
-        {AVAILABLE_CINEMAS.map((c) => (
+        {cinemas.map((c) => (
           <button
             key={c.id}
             aria-pressed={c.id === current.id}
@@ -69,10 +84,10 @@ function CinemaPicker({ current }: { current: Cinema }) {
             <span className="flex items-center gap-1 text-xs text-subtle"><MapPin size={11} className="shrink-0" />{c.city}</span>
           </button>
         ))}
-      </Scroller>
+      </Scroller>}
       <p className="mt-3 flex min-w-0 items-center gap-2 text-sm text-muted">
         <MapPin size={15} className="shrink-0 text-accent" />
-        <span className="truncate">{current.name} · {current.address}</span>
+        <span className="truncate">{current.name} · {current.address}{current.rooms ? ` · ${current.rooms} salas` : ''}{current.phone ? ` · ${current.phone}` : ''}</span>
         {current.url && (
           <a href={current.url} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 text-accent hover:underline">
             Ingresso.com <ArrowUpRight size={14} />
@@ -128,19 +143,30 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
         </div>
         {day && <DayPicker value={day} onSelect={setSelected} days={days} />}
       </div>
-      <CinemaPicker current={cinema} />
+      <CinemaPicker current={cinema} cinemas={program.cinemas} />
       {content ?? (byTime ? (
         <div className="mt-9 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {sessions.map((s) => (
-            <Link viewTransition key={s.id} to={`/compra/${s.id}/assentos`} className="group ticket flex items-center gap-4 rounded-2xl bg-surface pr-4 transition [--stub:70px] hover:bg-raised">
-              <Poster film={s.film} bare sizes="70px" className="w-[70px] shrink-0 rounded-none" />
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate font-medium">{s.film.title}</h3>
-                <p className="mt-1 truncate text-xs text-muted">{sessionLabel(s)}</p>
-              </div>
-              <span className="text-xl font-semibold tracking-tight text-accent tabular-nums">{s.time}</span>
-            </Link>
-          ))}
+          {sessions.map((s) => {
+            const body = (
+              <>
+                <Poster film={s.film} bare sizes="70px" className="w-[70px] shrink-0 rounded-none" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate font-medium">{s.film.title}</h3>
+                  <p className="mt-1 truncate text-xs text-muted">{sessionLabel(s)}{s.midnightMessage ? ' · madrugada' : ''}</p>
+                </div>
+                <span className="text-right text-xl font-semibold tracking-tight text-accent tabular-nums">
+                  {s.time}
+                  {s.soldOut && <span className="mt-0.5 block text-[10px] font-semibold tracking-wide text-muted">Lotada</span>}
+                </span>
+              </>
+            )
+            const className = `group ticket flex items-center gap-4 rounded-2xl bg-surface pr-4 transition [--stub:70px] ${s.soldOut ? 'opacity-60' : 'hover:bg-raised'}`
+            return s.soldOut ? (
+              <div key={s.id} className={className} title={s.blockMessage || 'Sessão lotada'}>{body}</div>
+            ) : (
+              <Link viewTransition key={s.id} to={`/compra/${s.id}/assentos`} className={className} title={s.midnightMessage}>{body}</Link>
+            )
+          })}
           {!sessions.length && <p className="col-span-full py-10 text-center text-muted">As sessões de hoje acabaram. Escolha outro dia.</p>}
         </div>
       ) : (
@@ -162,8 +188,13 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
               <h3 className="mt-4 truncate font-semibold tracking-tight" title={film.title}>{film.title}</h3>
               <p className="mt-0.5 truncate text-[13px] text-subtle">{[film.genres[0], film.duration && formatDuration(film.duration)].filter(Boolean).join(' · ') || 'Em cartaz'}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {times.map((s) => (
-                  <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} title={sessionLabel(s)}
+                {times.map((s) => s.soldOut ? (
+                  <span key={s.id} title={s.blockMessage || 'Sessão lotada'} className="flex flex-col items-center rounded-lg border border-line px-2.5 py-1 text-[13px] leading-tight font-medium text-subtle line-through tabular-nums">
+                    {s.time}
+                    <span className="text-[9.5px] font-semibold tracking-wide no-underline opacity-80">Lotada</span>
+                  </span>
+                ) : (
+                  <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} title={[sessionLabel(s), s.midnightMessage].filter(Boolean).join(' · ')}
                     aria-label={`${film.title} às ${s.time}, ${sessionLabel(s)}`}
                     className="flex flex-col items-center rounded-lg border border-line bg-elevated px-2.5 py-1 text-[13px] leading-tight font-medium text-accent-soft tabular-nums transition hover:bg-accent hover:text-ink">
                     {s.time}
@@ -182,10 +213,11 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
 
 const sameTitle = (a: Film, b: Film) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }) === 0
 
-function Upcoming({ films }: { films: Film[] }) {
-  const { data } = useUpcoming()
+function Upcoming({ films, premieres, onSelect }: { films: Film[]; premieres?: Film[]; onSelect: (s: Selection) => void }) {
+  const { data } = useUpcoming(premieres === undefined)
   const ref = useRef<HTMLDivElement>(null)
-  const next = data?.filter((f) => !films.some((playing) => playing.id === f.id || sameTitle(playing, f)))
+  const source = premieres ?? data
+  const next = source?.filter((f) => !films.some((playing) => playing.id === f.id || sameTitle(playing, f)))
   if (!next?.length) return null
   const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * .8, behavior: 'smooth' })
   return (
@@ -199,11 +231,12 @@ function Upcoming({ films }: { films: Film[] }) {
       </div>
       <div ref={ref} className="no-scrollbar flex snap-x gap-5 overflow-x-auto">
         {next.map((film) => (
-          <div key={film.id} className="w-40 shrink-0 snap-start sm:w-44">
+          <button key={film.id} className="w-40 shrink-0 snap-start text-left sm:w-44" onClick={() => onSelect({ film })}>
             <Poster film={film} bare />
             <p className="mt-3 truncate text-sm font-medium" title={film.title}>{film.title}</p>
-            {film.releaseDate && <p className="mt-1 text-xs text-brass">{formatDayMonth(film.releaseDate)}</p>}
-          </div>
+            {(film.premiere || film.releaseDate) && <p className="mt-1 text-xs text-brass">{formatDayMonth(film.premiere || film.releaseDate || '')}</p>}
+            {film.presale && <p className="mt-0.5 text-[11px] font-semibold tracking-wide text-accent uppercase">Pré-venda</p>}
+          </button>
         ))}
       </div>
     </Section>

@@ -1,12 +1,13 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import type { FilmeIngresso, MapaAssentos, Programacao, SessaoDetalhe } from '../../api/ingresso.ts'
-import { BASE_URL } from '../lib/base'
+import type { Catalogo, CinemaAoVivo, Estado, FilmeIngresso, MapaAssentos, Programacao, SessaoDetalhe } from '../../api/ingresso.ts'
+import { BASE_URL, HAS_API } from '../lib/base'
 import { paletteFor, type Film, type Rating, type Session } from './catalog'
 import { queryClient } from './tmdb'
 
 export interface Schedule {
   films: Film[]
   sessions: Session[]
+  theater?: CinemaAoVivo
 }
 
 const FIVE_MINUTES = 5 * 60 * 1000
@@ -20,7 +21,7 @@ async function get<T>(path: string): Promise<T> {
   return res.json()
 }
 
-const toFilm = (f: FilmeIngresso): Film => ({
+export const toFilm = (f: FilmeIngresso): Film => ({
   ...f,
   overview: f.overview ?? 'Sinopse ainda não disponível.',
   rating: f.rating as Rating | undefined,
@@ -32,7 +33,7 @@ export function scheduleOptions(cinemaId?: string) {
     queryKey: ['programacao', cinemaId],
     queryFn: async (): Promise<Schedule> => {
       const data = await get<Programacao>(`programacao/${cinemaId}`)
-      return { films: data.films.map(toFilm), sessions: data.sessions }
+      return { films: data.films.map(toFilm), sessions: data.sessions, theater: data.theater }
     },
     enabled: !!cinemaId,
     staleTime: FIVE_MINUTES,
@@ -41,6 +42,26 @@ export function scheduleOptions(cinemaId?: string) {
 
 export function useIngressoSchedule(cinemaId?: string) {
   return useQuery(scheduleOptions(cinemaId))
+}
+
+const DAY = 24 * 60 * 60 * 1000
+
+export function useStates() {
+  return useQuery({
+    queryKey: ['ingresso', 'estados'],
+    queryFn: () => get<Estado[]>('estados'),
+    enabled: HAS_API,
+    staleTime: DAY,
+  })
+}
+
+export function useCityCatalog(cityId?: string) {
+  return useQuery({
+    queryKey: ['ingresso', 'catalogo', cityId],
+    queryFn: () => get<Catalogo>(`catalogo/${cityId}`),
+    enabled: HAS_API && !!cityId,
+    staleTime: FIVE_MINUTES,
+  })
 }
 
 function cachedSession(id: string) {
