@@ -85,6 +85,7 @@ export default function PaymentPage() {
         cinema: cinemaById(session.cinemaId)?.name,
         seats: state.seats,
         total,
+        ticketPrice: session.price,
         purchasedAt: new Date().toISOString(),
       })
       navigate(`/compra/${session.id}/confirmado`, { viewTransition: true, replace: true })

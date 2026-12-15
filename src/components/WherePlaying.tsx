@@ -4,38 +4,25 @@ import { Link } from 'react-router'
 import { sessionLabel, type Session } from '../data/catalog'
 import { scheduleOptions } from '../data/ingresso'
 import { DEMO_CINEMA, useCinemas } from '../data/program'
-import { isPast } from '../lib/format'
+import { brl, isPast } from '../lib/format'
+import { sessionMatches, toggleFilter } from '../lib/sessionFilters'
 import { useCinemaStore } from '../store/cinema'
 import { DayPicker } from './FilmDetails'
 
-const filters = ['Legendado', 'Dublado', '3D', 'VIP', 'Tarde', 'Noite'] as const
-type Filter = (typeof filters)[number]
+const filters = ['Legendado', 'Dublado', '3D', 'VIP', 'Laser', 'Dolby', 'XD', 'D-Box', 'Tarde', 'Noite'] as const
 const dayOf = (s: Session) => s.day ?? s.date
-
-function matches(s: Session, filter: Filter) {
-  const hour = Number(s.time.split(':')[0])
-  switch (filter) {
-    case 'Tarde': return hour >= 12 && hour < 18
-    case 'Noite': return hour >= 18 || hour < 6
-    case 'VIP': return s.tags?.includes('VIP') || /\bvip\b/i.test(String(s.room))
-    case '3D': return s.tags?.includes('3D')
-    default: return s.format === filter
-  }
-}
 
 export default function WherePlaying({ filmId, date }: { filmId: string; date?: string }) {
   const cinemas = useCinemas().list.filter((c) => c.id !== DEMO_CINEMA.id)
   const queries = useQueries({ queries: cinemas.map((c) => scheduleOptions(c.id)) })
   const [picked, setPicked] = useState(date)
-  const [active, setActive] = useState<Filter[]>([])
+  const [active, setActive] = useState<string[]>([])
   const setCinema = useCinemaStore((s) => s.setCinema)
   const sessions = queries.map(({ data }) => (data?.sessions ?? []).filter((s) => s.filmId === filmId && !isPast(s.date, s.time)))
   const days = [...new Set(sessions.flat().map(dayOf))].sort()
   const day = picked && days.includes(picked) ? picked : days[0]
-  function toggle(key: Filter) {
-    const exclusive = { Legendado: 'Dublado', Dublado: 'Legendado', Tarde: 'Noite', Noite: 'Tarde' }
-    const opposite = key === '3D' || key === 'VIP' ? undefined : exclusive[key]
-    setActive((prev) => prev.includes(key) ? prev.filter((f) => f !== key) : [...prev.filter((f) => f !== opposite), key])
+  function toggle(key: string) {
+    setActive((prev) => toggleFilter(prev, key))
   }
 
   return (
@@ -54,7 +41,7 @@ export default function WherePlaying({ filmId, date }: { filmId: string; date?: 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
         {cinemas.map((cinema, i) => {
           const query = queries[i]
-          const times = sessions[i].filter((s) => dayOf(s) === day && active.every((key) => matches(s, key)))
+          const times = sessions[i].filter((s) => dayOf(s) === day && sessionMatches(s, active))
           return (
             <section key={cinema.id} aria-label={cinema.name} className="rounded-2xl border border-line bg-ink/50 p-3">
               <h4 className="font-semibold lg:min-h-12">{cinema.name}</h4>
@@ -73,7 +60,7 @@ export default function WherePlaying({ filmId, date }: { filmId: string; date?: 
                       title={s.midnightMessage}
                       className="rounded-xl border border-line bg-elevated p-2 transition hover:border-accent/60 hover:bg-accent/10">
                       <span className="font-semibold text-accent tabular-nums">{s.time}</span>
-                      <span className="block text-xs text-muted">{sessionLabel(s)}{s.midnightMessage ? ' · madrugada' : ''}</span>
+                      <span className="block text-xs text-muted">{sessionLabel(s)}{s.midnightMessage ? ' · madrugada' : ''}{s.price ? ` · ${brl(s.price)}` : ''}</span>
                     </Link>
                   ))}
                 </div>

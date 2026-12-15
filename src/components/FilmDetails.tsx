@@ -3,11 +3,11 @@ import { ArrowUpRight, Play, Star, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { sessionLabel, type Film } from '../data/catalog'
 import { useFilmSessions } from '../data/program'
-import { dayLabel, dayNumber, formatDuration, isPast } from '../lib/format'
+import { brl, dayLabel, dayNumber, formatDuration, isPast } from '../lib/format'
 import { Poster } from './Poster'
 import { Scroller } from './Scroller'
 import { RatingBadge } from './RatingBadge'
-import { Button } from './ui'
+import { Button, ButtonLink } from './ui'
 
 const WherePlaying = lazy(() => import('./WherePlaying'))
 
@@ -121,10 +121,13 @@ export function FilmDetails({ film, date, trailer, inRoom, cinemaId, onClose }: 
               <div className="mt-7 border-t border-line pt-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-lg font-semibold">Escolha sua sessão</h3>
-                  {film.id.startsWith('ig-') && <Button variant="ghost" size="sm" onClick={() => {
-                    setCompare(true)
-                    dialog.current?.scrollTo(0, 0)
-                  }}>Onde passa</Button>}
+                  <div className="flex flex-wrap gap-2">
+                    <ButtonLink to={`/filme/${film.id}`} variant="ghost" size="sm">Página do filme</ButtonLink>
+                    {film.id.startsWith('ig-') && <Button variant="ghost" size="sm" onClick={() => {
+                      setCompare(true)
+                      dialog.current?.scrollTo(0, 0)
+                    }}>Onde passa</Button>}
+                  </div>
                 </div>
                 {day ? (
                   <>
@@ -137,7 +140,7 @@ export function FilmDetails({ film, date, trailer, inRoom, cinemaId, onClose }: 
                         </div>
                       ) : (
                         <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} title={s.midnightMessage} className="group min-w-0 rounded-xl border border-line bg-raised p-3 transition hover:border-accent/60 hover:bg-accent/10">
-                          <span className="flex items-center justify-between text-lg font-semibold text-accent">{s.time}<ArrowUpRight size={16} /></span>
+                          <span className="flex items-center justify-between text-lg font-semibold text-accent">{s.time}{s.price ? <span className="text-xs font-medium">{brl(s.price)}</span> : <ArrowUpRight size={16} />}</span>
                           <span className="block text-xs text-muted">{sessionLabel(s)}{s.midnightMessage ? ' · madrugada' : ''}</span>
                         </Link>
                       ))}

@@ -69,6 +69,7 @@ export function Ticket({ ticket }: { ticket: SavedTicket }) {
           </div>
           <div className="text-center">
             <p className="font-mono text-sm font-bold tracking-wider">{code}</p>
+            {ticket.ticketPrice ? <p className="mt-1.5 text-xs text-[#6f5042]">Inteira {brl(ticket.ticketPrice)}</p> : null}
             <p className="mt-1.5 text-sm text-[#6f5042]">{brl(total)}</p>
           </div>
         </div>

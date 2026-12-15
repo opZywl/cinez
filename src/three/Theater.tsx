@@ -1,4 +1,5 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Canvas } from '@react-three/fiber'
 import { AdaptiveDpr, Html, PerformanceMonitor } from '@react-three/drei'
 import { seatKindLabel } from '../data/seats'
@@ -6,6 +7,8 @@ import { CameraRig } from './CameraRig'
 import { Lights } from './Lights'
 import { Room } from './Room'
 import { Screen } from './Screen'
+import { frameBox, frameUsable } from './screenFrame'
+import { useScreenPortal } from './screenPortal'
 import { SeatLabels } from './SeatLabels'
 import { Seats } from './Seats'
 import { DEMO_LAYOUT, LayoutContext, useLayout, type Layout } from './layout'
@@ -19,17 +22,19 @@ interface Props {
   palette: [string, string, string]
   caption: string
   image?: string
+  trailer?: string
   interactive?: boolean
   onSeatClick?: (id: string) => void
 }
 
 const NONE = new Set<string>()
 
-export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE, selected, palette, caption, image, interactive = true, onSeatClick }: Props) {
+export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE, selected, palette, caption, image, trailer, interactive = true, onSeatClick }: Props) {
   const maxDpr = Math.min(window.devicePixelRatio || 1, layout.seats.length > 250 ? 1.35 : 1.75)
   const [dpr, setDpr] = useState(maxDpr)
   const s = layout.scale
   return (
+    <>
     <Canvas
       dpr={dpr}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
@@ -55,6 +60,42 @@ export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE
         {interactive && <HoverLabel occupied={occupied} blocked={blocked} selected={selected} />}
       </LayoutContext>
     </Canvas>
+    {trailer && <ScreenTrailer trailer={trailer} />}
+    </>
+  )
+}
+
+function ScreenTrailer({ trailer }: { trailer: string }) {
+  const points = useScreenPortal((s) => s.points)
+  const mode = useScene((s) => s.mode)
+  const seated = mode === 'pov' || mode === 'show'
+  const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const [on, setOn] = useState(!calm)
+  useEffect(() => { if (!seated) setOn(!calm) }, [seated, calm])
+  if (!seated || !points || !frameUsable(points, window.innerWidth, window.innerHeight)) return null
+  const box = frameBox(points)
+  return createPortal(
+    <div className="pointer-events-none fixed z-30" style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
+      {on ? (
+        <iframe
+          title="Trailer na tela"
+          src={`https://www.youtube-nocookie.com/embed/${trailer}?autoplay=1&mute=1&rel=0&modestbranding=1&playsinline=1`}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          className="pointer-events-auto size-full border-0"
+          style={{ clipPath: box.clip }}
+        />
+      ) : (
+        <button type="button" onClick={() => setOn(true)} className="pointer-events-auto absolute top-1/2 left-1/2 h-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/75 px-4 text-sm text-white">
+          Assistir ao trailer
+        </button>
+      )}
+      {on && (
+        <button type="button" onClick={() => setOn(false)} className="pointer-events-auto fixed top-20 right-3 z-40 rounded-full border border-white/20 bg-black/80 px-3 py-1.5 text-xs text-white">
+          Fechar trailer
+        </button>
+      )}
+    </div>,
+    document.body,
   )
 }
 

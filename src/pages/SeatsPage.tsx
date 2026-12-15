@@ -217,6 +217,7 @@ export default function SeatsPage() {
             selected={seats}
             palette={film.palette}
             image={film.screen ?? film.poster}
+            trailer={film.trailer}
             caption={`${film.title} · ${session.time}`}
             onSeatClick={(id) => {
               const seat = room.layout.byId.get(id)
@@ -319,6 +320,7 @@ export default function SeatsPage() {
                     </Scroller>
                     <div className="mr-auto text-xs text-muted md:mr-0">
                       A partir de <span className="block text-base font-semibold text-fg tabular-nums">{brl(seats.length * ticketPrices(session).meia)}</span>
+                      {session.price ? <span className="mt-0.5 block">Inteira {brl(ticketPrices(session).inteira)} · meia {brl(ticketPrices(session).meia)}</span> : null}
                     </div>
                   </>
                 )}

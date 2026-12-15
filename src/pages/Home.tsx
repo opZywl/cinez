@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, ArrowUpRight, Armchair, ChevronLeft, ChevronRight, CircleCheck, Clock3, LayoutGrid, MapPin, Play, Popcorn, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Armchair, ChevronLeft, ChevronRight, CircleCheck, Clock3, LayoutGrid, MapPin, Play, Popcorn, Search, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { SNACKS, sessionLabel, sessionTag, type Film } from '../data/catalog'
 import type { Cinema } from '../data/cinemas'
@@ -10,7 +10,10 @@ import { BASE_URL } from '../lib/base'
 import { brl, formatDayMonth, formatDuration, isPast } from '../lib/format'
 import { useReveal } from '../lib/useReveal'
 import { useCinemaStore } from '../store/cinema'
+import { CinemaMap } from '../components/CinemaMap'
 import { Marquee } from '../components/Marquee'
+import { matchFilm } from '../lib/filmSearch'
+import { sessionMatches, toggleFilter } from '../lib/sessionFilters'
 import { DayPicker, FilmDetails } from '../components/FilmDetails'
 import { Poster } from '../components/Poster'
 import { Scroller } from '../components/Scroller'
@@ -94,6 +97,7 @@ function CinemaPicker({ current, cinemas }: { current: Cinema; cinemas: Cinema[]
           </a>
         )}
       </p>
+      <CinemaMap cinemas={cinemas} activeId={current.id} onSelect={setCinema} />
     </div>
   )
 }
@@ -102,19 +106,27 @@ function Notice({ children }: { children: ReactNode }) {
   return <div role="status" className="mt-9 flex flex-col items-center gap-5 rounded-3xl border border-line bg-surface/50 px-5 py-14 text-center text-muted">{children}</div>
 }
 
+const SESSION_FILTERS = ['Dublado', 'Legendado', 'Nacional', 'VIP', 'Laser', 'Dolby', 'XD', 'D-Box', '3D', 'Tarde', 'Noite']
+
 function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selection) => void }) {
   const [selected, setSelected] = useState('')
   const [byTime, setByTime] = useState(false)
+  const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState<string[]>([])
   const setCinema = useCinemaStore((s) => s.setCinema)
   const { cinema, days, films, status } = program
   const day = days.includes(selected) ? selected : days[0]
   const all = day ? program.sessionsOn(day) : []
-  const next = all.filter((s) => !isPast(s.date, s.time))
-  const filmById = new Map(films.map((f) => [f.id, f]))
-  const lineup = films
-    .filter((film) => all.some((s) => s.filmId === film.id))
+  const next = all.filter((s) => !isPast(s.date, s.time) && sessionMatches(s, filters))
+  const visibleFilms = matchFilm(films, query)
+  const filmIds = new Set(visibleFilms.map((film) => film.id))
+  const filmById = new Map(visibleFilms.map((f) => [f.id, f]))
+  const lineup = visibleFilms
+    .filter((film) => (filters.length ? next : all).some((s) => s.filmId === film.id))
     .map((film) => ({ film, times: next.filter((s) => s.filmId === film.id) }))
-  const sessions = next.flatMap((s) => {
+  const premiereHits = query.trim().length >= 2 ? matchFilm(program.premieres, query).filter((film) => !filmIds.has(film.id)) : []
+  const offered = SESSION_FILTERS.filter((key) => all.some((s) => !isPast(s.date, s.time) && sessionMatches(s, [key])))
+  const sessions = next.filter((s) => filmIds.has(s.filmId)).flatMap((s) => {
     const film = filmById.get(s.filmId)
     return film ? [{ ...s, film }] : []
   })
@@ -144,6 +156,39 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
         {day && <DayPicker value={day} onSelect={setSelected} days={days} />}
       </div>
       <CinemaPicker current={cinema} cinemas={program.cinemas} />
+      <div className="mt-5 flex flex-col gap-3">
+        <label className="relative max-w-md">
+          <span className="sr-only">Buscar filme</span>
+          <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-subtle" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar filme ou título original"
+            className="h-11 w-full rounded-2xl border border-line bg-surface pr-10 pl-10 text-sm outline-none placeholder:text-subtle focus:border-accent/60"
+          />
+          {query && <button type="button" aria-label="Limpar busca" onClick={() => setQuery('')} className="absolute top-1/2 right-3 -translate-y-1/2 text-subtle hover:text-fg"><X size={15} /></button>}
+        </label>
+        {!!offered.length && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros da programação">
+            {offered.map((key) => (
+              <button key={key} type="button" aria-pressed={filters.includes(key)} aria-label={`Mostrar só ${key}`} onClick={() => setFilters((prev) => toggleFilter(prev, key))}
+                className="rounded-full border border-line px-3 py-1.5 text-sm text-muted hover:border-accent/50 aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:text-accent">
+                {key}
+              </button>
+            ))}
+            {!!filters.length && <button type="button" className="px-2 text-sm text-accent hover:underline" onClick={() => setFilters([])}>Limpar filtros</button>}
+          </div>
+        )}
+      </div>
+      {!!premiereHits.length && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {premiereHits.slice(0, 8).map((film) => (
+            <Link key={film.id} to={`/filme/${film.id}`} className="rounded-full border border-line px-3 py-1.5 text-sm hover:border-accent/50">
+              {film.title}{film.premiere ? ` · ${formatDayMonth(film.premiere)}` : ''}
+            </Link>
+          ))}
+        </div>
+      )}
       {content ?? (byTime ? (
         <div className="mt-9 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {sessions.map((s) => {
@@ -152,7 +197,7 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
                 <Poster film={s.film} bare sizes="70px" className="w-[70px] shrink-0 rounded-none" />
                 <div className="min-w-0 flex-1">
                   <h3 className="truncate font-medium">{s.film.title}</h3>
-                  <p className="mt-1 truncate text-xs text-muted">{sessionLabel(s)}{s.midnightMessage ? ' · madrugada' : ''}</p>
+                  <p className="mt-1 truncate text-xs text-muted">{sessionLabel(s)}{s.midnightMessage ? ' · madrugada' : ''}{s.price ? ` · ${brl(s.price)}` : ''}</p>
                 </div>
                 <span className="text-right text-xl font-semibold tracking-tight text-accent tabular-nums">
                   {s.time}
@@ -185,7 +230,9 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
                   </button>
                 )}
               </div>
-              <h3 className="mt-4 truncate font-semibold tracking-tight" title={film.title}>{film.title}</h3>
+              <h3 className="mt-4 truncate font-semibold tracking-tight" title={film.title}>
+                <Link to={`/filme/${film.id}`} className="hover:text-accent">{film.title}</Link>
+              </h3>
               <p className="mt-0.5 truncate text-[13px] text-subtle">{[film.genres[0], film.duration && formatDuration(film.duration)].filter(Boolean).join(' · ') || 'Em cartaz'}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {times.map((s) => s.soldOut ? (
@@ -195,16 +242,17 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
                   </span>
                 ) : (
                   <Link key={s.id} viewTransition to={`/compra/${s.id}/assentos`} title={[sessionLabel(s), s.midnightMessage].filter(Boolean).join(' · ')}
-                    aria-label={`${film.title} às ${s.time}, ${sessionLabel(s)}`}
+                    aria-label={`${film.title} às ${s.time}, ${sessionLabel(s)}${s.price ? `, ${brl(s.price)}` : ''}`}
                     className="flex flex-col items-center rounded-lg border border-line bg-elevated px-2.5 py-1 text-[13px] leading-tight font-medium text-accent-soft tabular-nums transition hover:bg-accent hover:text-ink">
                     {s.time}
-                    <span className="text-[9.5px] font-semibold tracking-wide opacity-65">{sessionTag(s)}</span>
+                    <span className="text-[9.5px] font-semibold tracking-wide opacity-65">{[sessionTag(s), s.price && brl(s.price)].filter(Boolean).join(' · ')}</span>
                   </Link>
                 ))}
                 {!times.length && <button className="flex items-center gap-1 py-1.5 text-sm text-accent hover:underline" onClick={() => onSelect({ film })}>Outros dias <ArrowRight size={14} /></button>}
               </div>
             </article>
           ))}
+          {!lineup.length && <p className="col-span-full py-10 text-center text-muted">Nenhuma sessão com essa busca.</p>}
         </div>
       ))}
     </Section>

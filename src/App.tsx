@@ -5,9 +5,8 @@ import { AuthDialog } from './components/Account'
 import { PageLoader } from './components/Checkout'
 import { RootLayout } from './components/Layout'
 import { Button, ButtonLink } from './components/ui'
-import { nextSession } from './data/catalog'
 import { pageTitle } from './data/site'
-import { queryClient, useFilm } from './data/tmdb'
+import { queryClient } from './data/tmdb'
 import { BASE_URL, ROUTER_BASENAME } from './lib/base'
 import Home from './pages/Home'
 
@@ -16,6 +15,7 @@ const SnacksPage = lazy(() => import('./pages/SnacksPage'))
 const PaymentPage = lazy(() => import('./pages/PaymentPage'))
 const ConfirmedPage = lazy(() => import('./pages/ConfirmedPage'))
 const MyTickets = lazy(() => import('./pages/MyTickets'))
+const FilmPage = lazy(() => import('./pages/FilmPage'))
 
 function NotFound() {
   return (
@@ -28,15 +28,6 @@ function NotFound() {
       </div>
     </section>
   )
-}
-
-function FilmRedirect() {
-  const { id } = useParams()
-  const film = useFilm(id)
-  if (film.isError) return <Navigate to="/" replace />
-  if (!film.data) return <PageLoader />
-  const next = nextSession(film.data)
-  return <Navigate to={next ? `/compra/${next.id}/assentos` : '/'} replace />
 }
 
 function LegacyTickets() {
@@ -86,11 +77,11 @@ const router = createBrowserRouter(
           element: <RootLayout />,
           children: [
             { path: '/', element: <Home />, handle: { title: 'Início' } },
+            { path: '/filme/:id', element: page(<FilmPage />), handle: { title: 'Filme' } },
             { path: '/meus-ingressos', element: page(<MyTickets />), handle: { title: 'Meus ingressos' } },
             { path: '*', element: <NotFound /> },
           ],
         },
-        { path: '/filme/:id', element: <FilmRedirect />, handle: { title: 'Poltronas' } },
         { path: '/compra/:sessionId/assentos', element: page(<SeatsPage />), handle: { title: 'Poltronas' } },
         { path: '/compra/:sessionId/ingressos', element: <LegacyTickets />, handle: { title: 'Bomboniere' } },
         { path: '/compra/:sessionId/bomboniere', element: page(<SnacksPage />), handle: { title: 'Bomboniere' } },

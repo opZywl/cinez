@@ -21,6 +21,7 @@ export interface SavedTicket {
   cinema?: string
   seats: string[]
   total: number
+  ticketPrice?: number
   purchasedAt: string
 }
 

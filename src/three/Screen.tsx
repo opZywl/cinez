@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import { mediaUrl } from '../lib/base'
 import { useLayout } from './layout'
 import { sceneLevel, useScene } from './sceneStore'
+import { useScreenPortal } from './screenPortal'
 import { radialTexture, screenTitleTexture } from './textures'
 
 const vertex = `
@@ -123,7 +124,9 @@ export function Screen({ palette, caption, image }: Props) {
     [title, palette, frame.width, frame.height],
   )
   const screen = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null!)
+  const corner = useRef([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()])
   const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  useEffect(() => () => useScreenPortal.getState().setPoints(null), [])
   useEffect(() => () => material.dispose(), [material])
 
   useEffect(() => {
@@ -162,7 +165,7 @@ export function Screen({ palette, caption, image }: Props) {
   const filmTint = useMemo(() => new THREE.Color(palette[1]).lerp(new THREE.Color(palette[2]), 0.4), [palette])
   const idleTint = useMemo(() => new THREE.Color('#ffe9cf'), [])
 
-  useFrame((_, dt) => {
+  useFrame((state, dt) => {
     const playing = useScene.getState().playing ? 1 : 0
     sceneLevel.screen += (playing - sceneLevel.screen) * (1 - Math.exp(-dt * 1.2))
     const uniforms = screen.current.material.uniforms
@@ -170,6 +173,29 @@ export function Screen({ palette, caption, image }: Props) {
     uniforms.uPlay.value = sceneLevel.screen
     haloMat.current.color.copy(idleTint).lerp(filmTint, sceneLevel.screen)
     haloMat.current.opacity = 0.1 + 0.1 * sceneLevel.lights
+
+    const portal = useScreenPortal.getState()
+    const seated = useScene.getState().mode === 'pov' || useScene.getState().mode === 'show'
+    if (!seated) {
+      if (portal.points) portal.setPoints(null)
+      return
+    }
+    const mesh = screen.current
+    const halfW = frame.width / 2
+    const halfH = frame.height / 2
+    const locals: [number, number][] = [[-halfW, halfH], [halfW, halfH], [halfW, -halfH], [-halfW, -halfH]]
+    const rect = state.gl.domElement.getBoundingClientRect()
+    const { width, height } = state.size
+    const points = locals.map(([x, y], index) => {
+      const projected = corner.current[index].set(x, y, 0).applyMatrix4(mesh.matrixWorld).project(state.camera)
+      return {
+        x: rect.left + (projected.x * 0.5 + 0.5) * width,
+        y: rect.top + (-projected.y * 0.5 + 0.5) * height,
+      }
+    })
+    const prev = portal.points
+    const moved = !prev || points.some((point, index) => Math.abs(point.x - prev[index].x) > 1.5 || Math.abs(point.y - prev[index].y) > 1.5)
+    if (moved && points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y))) portal.setPoints(points)
   })
 
   return (

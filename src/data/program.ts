@@ -6,7 +6,7 @@ import { CINEMA, nextDays, sessionsFor, type Film, type Session } from './catalo
 import { CINEMAS, type Cinema } from './cinemas'
 import { toFilm as ingressoFilm, useCityCatalog, useIngressoSchedule } from './ingresso'
 import type { CinemaAoVivo, FilmeIngresso } from '../../api/ingresso.ts'
-import { queryClient, useNowPlaying } from './tmdb'
+import { queryClient, useFilm, useNowPlaying } from './tmdb'
 import type { Catalogo } from '../../api/ingresso.ts'
 
 export const DEMO_CINEMA: Cinema = {
@@ -153,6 +153,19 @@ export function useProgram(): Program {
     sessionsOn: (day) => sessions.filter((s) => dayOf(s) === day),
     retry: () => remote.refetch(),
   }
+}
+
+export function useResolvedFilm(id?: string) {
+  const program = useProgram()
+  const cityId = useCinemaStore((s) => s.cityId) || CINEMAS[0].cityId
+  const ingresso = !!id?.startsWith('ig-')
+  const catalog = useCityCatalog(ingresso ? cityId : undefined)
+  const remote = useFilm(ingresso ? undefined : id)
+  const listed = [...program.films, ...program.premieres].find((film) => film.id === id)
+  const raw = [...(catalog.data?.films ?? []), ...(catalog.data?.premieres ?? [])].find((film) => film.id === id)
+  const film = listed ?? (raw ? ingressoFilm(raw) : remote.data)
+  const loading = !film && (ingresso ? catalog.isLoading || program.status === 'loading' : remote.isLoading)
+  return { film, loading, cinema: program.cinema }
 }
 
 export function useFilmSessions(film: Film, cinemaId?: string) {
