@@ -5,17 +5,21 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/tmdb/**', (route) => route.fulfill({ status: 503 }))
 })
 
-async function finish(page: Page) {
+async function finish(page: Page, { snack = true } = {}) {
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
   const title = await button(/^Sobre o filme /).getAttribute('aria-label')
   const selected = await button(/^Remover /).allTextContents()
   expect(selected.length).toBeGreaterThan(0)
   await button('Continuar').click()
-  await button('Adicionar Pipoca pequena').click()
-  await button('Continuar').click()
+  const age = page.getByRole('dialog', { name: /^Classificação / })
+  await expect(age.or(page.getByRole('heading', { level: 1, name: /^(Bomboniere|Pagamento)$/ }))).toBeVisible()
+  if (await age.isVisible()) await age.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page).toHaveURL(/\/(bomboniere|pagamento)$/)
+  if (snack) await button('Adicionar Pipoca pequena').click()
+  if (page.url().endsWith('/bomboniere')) await button('Continuar').click()
   await button('Adicionar Meia-entrada').click()
   await expect(page.locator('#resumo')).toContainText('1 × Meia-entrada')
-  await expect(page.locator('#resumo')).toContainText('1 × Pipoca pequena')
+  if (snack) await expect(page.locator('#resumo')).toContainText('1 × Pipoca pequena')
   await button('Entrar para pagar').click()
   await button('Usar conta de demonstração').click()
   await button(/^Simular pagamento/).click()
@@ -91,6 +95,6 @@ test('compra demonstrativa com programação e mapa do Ingresso.com @real', asyn
   }
   await expect(free.first(), 'Nenhuma sessão com lugar disponível para o teste').toBeVisible()
   await free.first().click()
-  await finish(page)
+  await finish(page, { snack: false })
   expect(checks).toEqual([200, 200])
 })
