@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type C
 import { Accessibility, Activity, Ban, Crown, HandHelping, Hash, Heart, Minus, MoveHorizontal, PersonStanding, Plus, RotateCcw, Sofa, type LucideIcon } from 'lucide-react'
 import { SEAT_KINDS, seatKindLabel } from '../data/seats'
 import type { Layout, SeatInfo, SeatKind } from '../three/layout'
+import { roomMood, seatFit, type RoomMood } from '../three/roomMood'
 import { Scroller } from './Scroller'
 import { Button } from './ui'
 
@@ -28,10 +29,11 @@ interface MapProps {
   occupied: Set<string>
   blocked: Set<string>
   selected: string[]
+  mood?: RoomMood
   onSelect: (seat: SeatInfo) => void
 }
 
-export function SeatMap({ layout, occupied, blocked, selected, onSelect }: MapProps) {
+export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood(), onSelect }: MapProps) {
   const box = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState<{ w: number; h: number } | null>(null)
   const [level, setLevel] = useState(0)
@@ -108,7 +110,7 @@ export function SeatMap({ layout, occupied, blocked, selected, onSelect }: MapPr
                 </Fragment>
               ))}
               {layout.seats.map((s) => (
-                <SeatButton key={s.id} seat={s} state={stateOf(s.id)} size={seat} gap={gap} numbers={numbers} onSelect={onSelect} />
+                <SeatButton key={s.id} seat={s} state={stateOf(s.id)} size={seat} gap={gap} numbers={numbers} mood={mood} onSelect={onSelect} />
               ))}
             </div>
           )}
@@ -141,9 +143,10 @@ function RowLabel({ text, size, style }: { text: string; size: number; style: CS
   )
 }
 
-function SeatButton({ seat, state, size, gap, numbers, onSelect }: { seat: SeatInfo; state: SeatState; size: number; gap: number; numbers: boolean; onSelect: (seat: SeatInfo) => void }) {
+function SeatButton({ seat, state, size, gap, numbers, mood, onSelect }: { seat: SeatInfo; state: SeatState; size: number; gap: number; numbers: boolean; mood: RoomMood; onSelect: (seat: SeatInfo) => void }) {
   const info = SEAT_KINDS[seat.kind]
-  const Icon = ICONS[seat.kind]
+  const vip = !!seatFit(seat.kind, mood).color
+  const Icon = vip ? Crown : ICONS[seat.kind]
   const kind = seatKindLabel(seat)
   const name = [`Fila ${seat.row}, poltrona ${seat.number}`, kind, STATE_TEXT[state]].filter(Boolean).join(', ')
   const round = `${Math.round(size * 0.3)}px`
@@ -154,7 +157,7 @@ function SeatButton({ seat, state, size, gap, numbers, onSelect }: { seat: SeatI
     marginRight: seat.pair === 'start' ? -gap : undefined,
     fontSize: Math.min(13, size * (seat.number.length > 2 ? 0.32 : 0.4)),
   }
-  if (state === 'free') style.backgroundColor = info.color
+  if (state === 'free') style.backgroundColor = seatFit(seat.kind, mood).color ?? info.color
   if (state === 'occupied') style.backgroundColor = OCCUPIED
   const roomy = size >= 18
   let content = null
@@ -192,18 +195,20 @@ function Swatch({ kind, className = '', color }: { kind?: SeatKind; className?: 
   )
 }
 
-export function SeatLegend({ layout, blocked }: { layout: Layout; blocked: boolean }) {
+export function SeatLegend({ layout, blocked, mood = roomMood() }: { layout: Layout; blocked: boolean; mood?: RoomMood }) {
   const kinds = useMemo(() => [...new Set(layout.seats.map((s) => s.kind))].filter((k) => k !== 'comum'), [layout])
   const item = 'flex shrink-0 items-center gap-1.5'
   return (
     <Scroller label="Legenda" arrows={false} fade={18} className="min-w-0" contentClassName="items-center gap-x-4 py-1 text-xs text-muted max-md:justify-center">
-      <span className={item}><Swatch color={SEAT_KINDS.comum.color} />Disponível</span>
+      <span className={item}><Swatch color={mood.vipSeats ? '#c9863a' : SEAT_KINDS.comum.color} />{mood.vipSeats ? 'Poltrona VIP' : 'Disponível'}</span>
       <span className={item}><Swatch color={OCCUPIED} />Ocupada</span>
       <span className={item}><Swatch className="bg-accent" />Sua</span>
       {blocked && <span className={item}><Swatch className="border border-dashed border-fg/25" />Bloqueada</span>}
-      {kinds.map((k) => (
-        <span key={k} className={item}><Swatch kind={k} color={SEAT_KINDS[k].color} />{SEAT_KINDS[k].legend}</span>
-      ))}
+      {kinds.map((k) => {
+        const vip = !!seatFit(k, mood).color && k !== 'vip'
+        if (vip && mood.vipSeats) return null
+        return <span key={k} className={item}><Swatch kind={vip ? 'vip' : k} color={seatFit(k, mood).color ?? SEAT_KINDS[k].color} />{vip ? 'Poltrona VIP' : SEAT_KINDS[k].legend}</span>
+      })}
     </Scroller>
   )
 }

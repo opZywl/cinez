@@ -18,6 +18,7 @@ import { Button } from '../components/ui'
 import { BestSeats } from '../components/BestSeats'
 import { useBooking } from '../store/booking'
 import { DEMO_LAYOUT, layoutFor, occupiedSeats, type Layout, type SeatInfo } from '../three/layout'
+import { roomMood } from '../three/roomMood'
 import { useScene } from '../three/sceneStore'
 
 const Theater = lazy(() => import('../three/Theater'))
@@ -133,6 +134,7 @@ export default function SeatsPage() {
   if (ctx.status === 'invalid') return <Navigate to="/" replace />
   if (ctx.status === 'loading') return <PageLoader label="Abrindo a sala…" />
   const { film, session } = ctx
+  const mood = roomMood(session.tags, String(session.room))
   const cinema = cinemaById(session.cinemaId)
   const room = state.status === 'ready' ? state.room : null
 
@@ -183,7 +185,7 @@ export default function SeatsPage() {
       {real ? 'Buscando o mapa de poltronas no Ingresso.com.' : 'Preparando a sala de demonstração.'}
     </RoomMessage>
   )
-  const mapView = room && <SeatMap layout={room.layout} occupied={room.occupied} blocked={room.blocked} selected={seats} onSelect={select} />
+  const mapView = room && <SeatMap layout={room.layout} occupied={room.occupied} blocked={room.blocked} selected={seats} mood={mood} onSelect={select} />
 
   let stage: ReactNode
   if (!room) {
@@ -218,6 +220,7 @@ export default function SeatsPage() {
             palette={film.palette}
             image={film.screen ?? film.poster}
             trailer={film.trailer}
+            mood={mood}
             caption={`${film.title} · ${session.time}`}
             onSeatClick={(id) => {
               const seat = room.layout.byId.get(id)
@@ -295,7 +298,7 @@ export default function SeatsPage() {
             <FocusBar seat={focus} room={room} mine={seats.includes(focus.id)} onBack={() => scene.setMode('overview')} onToggle={() => select(focus)} />
           ) : (
             <>
-              <div className="min-w-0 max-lg:w-full lg:flex-1">{room && <SeatLegend layout={room.layout} blocked={room.blocked.size > 0} />}</div>
+              <div className="min-w-0 max-lg:w-full lg:flex-1">{room && <SeatLegend layout={room.layout} blocked={room.blocked.size > 0} mood={mood} />}</div>
               <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 max-lg:w-full sm:gap-5">
                 {room && !soldOut && <div className="mr-auto"><BestSeats room={room} disabled={checking} /></div>}
                 {soldOut && <p className="mr-auto text-xs text-muted sm:text-sm">Sessão esgotada. Escolha outro horário.</p>}

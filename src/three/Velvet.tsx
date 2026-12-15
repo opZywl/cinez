@@ -52,13 +52,13 @@ function buildDrapes({ room, screen }: Layout) {
   return merged
 }
 
-export function Velvet() {
+export function Velvet({ color = '#8e1428' }: { color?: string }) {
   const layout = useLayout()
   const fabric = useMemo(() => buildDrapes(layout), [layout])
   return (
     <mesh geometry={fabric}>
       <meshStandardMaterial
-        color="#8e1428"
+        color={color}
         roughness={0.85}
         emissive="#200207"
         side={THREE.DoubleSide}

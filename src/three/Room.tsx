@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { floorAt, rowZ, useLayout, type Layout } from './layout'
+import { roomMood, type RoomMood } from './roomMood'
 import { sceneLevel } from './sceneStore'
 import { Velvet } from './Velvet'
 import { coneTexture } from './textures'
@@ -18,9 +19,6 @@ function merge(list: THREE.BufferGeometry[]) {
   list.forEach((g) => g.dispose())
   return m
 }
-
-const LED = new THREE.Color('#ffc17f')
-const SCONCE = new THREE.Color('#ffc58a')
 
 const sconcesOf = (layout: Layout) =>
   layout.sconces.flatMap((z) => [-1, 1].map((side) => ({ side, z, y: floorAt(layout, z) + 3.6 })))
@@ -129,14 +127,14 @@ function buildRoom(layout: Layout) {
   }
 }
 
-export function Room() {
+export function Room({ mood = roomMood() }: { mood?: RoomMood }) {
   const layout = useLayout()
   const { room, firstRowZ, rowDepth } = layout
   const { structure, steps, leds, brass, aisle } = useMemo(() => buildRoom(layout), [layout])
 
   const ledMat = useRef<THREE.MeshBasicMaterial>(null!)
   useFrame(() => {
-    ledMat.current.color.copy(LED).multiplyScalar(0.2 + sceneLevel.lights * 0.68)
+    ledMat.current.color.set(mood.led).multiplyScalar(0.2 + sceneLevel.lights * 0.68)
   })
 
   const W = room.halfWidth
@@ -155,11 +153,11 @@ export function Room() {
 
       <mesh position={[-W, room.height / 2, midZ]} rotation-y={Math.PI / 2}>
         <planeGeometry args={[L, room.height]} />
-        <meshStandardMaterial color="#411f27" roughness={0.85} />
+        <meshStandardMaterial color={mood.wall} roughness={0.85} />
       </mesh>
       <mesh position={[W, room.height / 2, midZ]} rotation-y={-Math.PI / 2}>
         <planeGeometry args={[L, room.height]} />
-        <meshStandardMaterial color="#411f27" roughness={0.85} />
+        <meshStandardMaterial color={mood.wall} roughness={0.85} />
       </mesh>
       <mesh position={[0, room.height, midZ]} rotation-x={Math.PI / 2}>
         <planeGeometry args={[W * 2, L]} />
@@ -178,7 +176,8 @@ export function Room() {
         <meshBasicMaterial color="#fff2dc" toneMapped={false} />
       </mesh>
 
-      <Velvet />
+      <Velvet color={mood.velvet} />
+      <SconceGlows color={mood.light} />
       {aisle && (
         <mesh geometry={aisle}>
           <meshStandardMaterial color="#791129" roughness={1} />
@@ -194,12 +193,11 @@ export function Room() {
         <meshBasicMaterial ref={ledMat} toneMapped={false} />
       </mesh>
 
-      <SconceGlows />
     </group>
   )
 }
 
-function SconceGlows() {
+function SconceGlows({ color }: { color: string }) {
   const layout = useLayout()
   const ref = useRef<THREE.InstancedMesh>(null!)
   const map = useMemo(() => coneTexture(), [])
@@ -237,7 +235,7 @@ function SconceGlows() {
       <meshBasicMaterial
         ref={mat}
         map={map}
-        color={SCONCE}
+        color={color}
         transparent
         depthWrite={false}
         blending={THREE.AdditiveBlending}

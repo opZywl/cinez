@@ -5,6 +5,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { SEAT_KINDS } from '../data/seats'
 import { useLayout, type SeatKind } from './layout'
+import { seatFit, type RoomMood } from './roomMood'
 import { useScene } from './sceneStore'
 
 const COLORS = {
@@ -61,10 +62,11 @@ interface Props {
   blocked: Set<string>
   selected: string[]
   interactive: boolean
+  mood: RoomMood
   onSeatClick?: (id: string) => void
 }
 
-export function Seats({ occupied, blocked, selected, interactive, onSeatClick }: Props) {
+export function Seats({ occupied, blocked, selected, interactive, mood, onSeatClick }: Props) {
   const { seats } = useLayout()
   const mesh = useRef<THREE.InstancedMesh>(null!)
   const hitMesh = useRef<THREE.InstancedMesh>(null!)
@@ -82,7 +84,16 @@ export function Seats({ occupied, blocked, selected, interactive, onSeatClick }:
       }),
     [],
   )
-  const colors = useMemo(() => seats.map((s) => KIND[s.kind].base.clone()), [seats])
+  const paints = useMemo(
+    () =>
+      seats.map((seat) => {
+        const fit = seatFit(seat.kind, mood)
+        const base = fit.color ? new THREE.Color(fit.color) : KIND[seat.kind].base.clone()
+        return { fit, base, hover: base.clone().lerp(WHITE, 0.28) }
+      }),
+    [seats, mood],
+  )
+  const colors = useMemo(() => paints.map((paint) => paint.base.clone()), [paints])
   const lifts = useRef(new Float32Array(seats.length))
   const dummy = useMemo(() => new THREE.Object3D(), [])
   const selectedSet = useMemo(() => new Set(selected), [selected])
@@ -94,11 +105,12 @@ export function Seats({ occupied, blocked, selected, interactive, onSeatClick }:
   useLayoutEffect(() => {
     lifts.current = new Float32Array(seats.length)
     seats.forEach((s, i) => {
-      dummy.position.set(...s.position)
-      dummy.scale.setScalar(1)
+      const fit = paints[i].fit
+      dummy.position.set(s.position[0], s.position[1] + fit.lift, s.position[2])
+      dummy.scale.set(fit.x, fit.y, fit.z)
       dummy.updateMatrix()
       mesh.current.setMatrixAt(i, dummy.matrix)
-      dummy.position.y += 0.74
+      dummy.position.y += 0.74 * fit.y
       dummy.position.z += 0.06
       dummy.updateMatrix()
       hitMesh.current.setMatrixAt(i, dummy.matrix)
@@ -108,7 +120,7 @@ export function Seats({ occupied, blocked, selected, interactive, onSeatClick }:
     hitMesh.current.instanceMatrix.needsUpdate = true
     if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
     mesh.current.computeBoundingSphere()
-  }, [seats, colors, dummy])
+  }, [seats, colors, dummy, paints])
 
   useFrame((_, dt) => {
     const k = 1 - Math.exp(-dt * 9)
@@ -122,8 +134,8 @@ export function Seats({ occupied, blocked, selected, interactive, onSeatClick }:
       const isOcc = !isSel && occupied.has(s.id)
       const isBlk = !isSel && !isOcc && blocked.has(s.id)
       const isHov = interactive && hovered === s.id && !isOcc && !isBlk
-      const kind = KIND[s.kind]
-      const target = isSel ? COLORS.selected : isOcc ? COLORS.occupied : isBlk ? COLORS.blocked : isHov ? kind.hover : kind.base
+      const paint = paints[i]
+      const target = isSel ? COLORS.selected : isOcc ? COLORS.occupied : isBlk ? COLORS.blocked : isHov ? paint.hover : paint.base
       const c = colors[i]
       if (Math.abs(c.r - target.r) + Math.abs(c.g - target.g) + Math.abs(c.b - target.b) > 0.002) {
         c.lerp(target, k)
@@ -133,8 +145,10 @@ export function Seats({ occupied, blocked, selected, interactive, onSeatClick }:
       const tl = isSel ? 0.05 : isHov ? 0.03 : 0
       if (Math.abs(lift[i] - tl) > 0.0005) {
         lift[i] += (tl - lift[i]) * k
-        dummy.position.set(s.position[0], s.position[1] + lift[i], s.position[2])
-        dummy.scale.setScalar(1 + lift[i] * 0.6)
+        const fit = paint.fit
+        const grown = 1 + lift[i] * 0.6
+        dummy.position.set(s.position[0], s.position[1] + fit.lift + lift[i], s.position[2])
+        dummy.scale.set(fit.x * grown, fit.y * grown, fit.z)
         dummy.updateMatrix()
         mesh.current.setMatrixAt(i, dummy.matrix)
         dirtyMatrix = true

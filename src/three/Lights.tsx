@@ -3,11 +3,12 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import { useLayout } from './layout'
+import { roomMood, type RoomMood } from './roomMood'
 import { sceneLevel, useScene } from './sceneStore'
 
 const damp = (a: number, b: number, lambda: number, dt: number) => a + (b - a) * (1 - Math.exp(-lambda * dt))
 
-export function Lights({ palette }: { palette: [string, string, string] }) {
+export function Lights({ palette, mood = roomMood() }: { palette: [string, string, string]; mood?: RoomMood }) {
   const layout = useLayout()
   const { room, screen, scale } = layout
   const ambient = useRef<THREE.AmbientLight>(null!)
@@ -39,14 +40,14 @@ export function Lights({ palette }: { palette: [string, string, string] }) {
   const W = room.halfWidth - 1.35
   return (
     <>
-      <ambientLight ref={ambient} color="#ffdcc4" />
+      <ambientLight ref={ambient} color={mood.light} />
       <group ref={wash}>
         {layout.wash.flatMap((z) =>
           [-1, 1].map((s) => (
             <pointLight
               key={`${z}${s}`}
               position={[s * W, Math.min(room.height - 1, 4.8 + z * 0.19), z]}
-              color="#ffbf86"
+              color={mood.light}
               distance={14 * scale}
               decay={2}
             />

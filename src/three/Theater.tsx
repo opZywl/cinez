@@ -12,6 +12,7 @@ import { useScreenPortal } from './screenPortal'
 import { SeatLabels } from './SeatLabels'
 import { Seats } from './Seats'
 import { DEMO_LAYOUT, LayoutContext, useLayout, type Layout } from './layout'
+import { roomMood, type RoomMood } from './roomMood'
 import { useScene } from './sceneStore'
 
 interface Props {
@@ -23,13 +24,14 @@ interface Props {
   caption: string
   image?: string
   trailer?: string
+  mood?: RoomMood
   interactive?: boolean
   onSeatClick?: (id: string) => void
 }
 
 const NONE = new Set<string>()
 
-export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE, selected, palette, caption, image, trailer, interactive = true, onSeatClick }: Props) {
+export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE, selected, palette, caption, image, trailer, mood = roomMood(), interactive = true, onSeatClick }: Props) {
   const maxDpr = Math.min(window.devicePixelRatio || 1, layout.seats.length > 250 ? 1.35 : 1.75)
   const [dpr, setDpr] = useState(maxDpr)
   const s = layout.scale
@@ -50,14 +52,14 @@ export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE
         <AdaptiveDpr pixelated={false} />
 
         <Suspense fallback={null}>
-          <Lights palette={palette} />
+          <Lights palette={palette} mood={mood} />
         </Suspense>
-        <Room />
+        <Room mood={mood} />
         <Screen palette={palette} caption={caption} image={image} />
-        <Seats occupied={occupied} blocked={blocked} selected={selected} interactive={interactive} onSeatClick={onSeatClick} />
+        <Seats occupied={occupied} blocked={blocked} selected={selected} interactive={interactive} mood={mood} onSeatClick={onSeatClick} />
         {interactive && <SeatLabels occupied={occupied} blocked={blocked} selected={selected} />}
         <CameraRig />
-        {interactive && <HoverLabel occupied={occupied} blocked={blocked} selected={selected} />}
+        {interactive && <HoverLabel occupied={occupied} blocked={blocked} selected={selected} mood={mood} />}
       </LayoutContext>
     </Canvas>
     {trailer && <ScreenTrailer trailer={trailer} />}
@@ -99,7 +101,7 @@ function ScreenTrailer({ trailer }: { trailer: string }) {
   )
 }
 
-function HoverLabel({ occupied, blocked, selected }: { occupied: Set<string>; blocked: Set<string>; selected: string[] }) {
+function HoverLabel({ occupied, blocked, selected, mood }: { occupied: Set<string>; blocked: Set<string>; selected: string[]; mood: RoomMood }) {
   const layout = useLayout()
   const hovered = useScene((s) => s.hovered)
   const mode = useScene((s) => s.mode)
@@ -107,7 +109,7 @@ function HoverLabel({ occupied, blocked, selected }: { occupied: Set<string>; bl
   const seat = hovered ? layout.byId.get(hovered) : undefined
   if (!seat || mode !== 'overview') return null
   const status = selected.includes(seat.id) ? 'Selecionada' : occupied.has(seat.id) ? 'Ocupada' : blocked.has(seat.id) ? 'Bloqueada' : 'Disponível'
-  const kind = seatKindLabel(seat)
+  const kind = mood.vipSeats && (seat.kind === 'comum' || seat.kind === 'casal' || seat.kind === 'duplo') ? 'Poltrona VIP' : seatKindLabel(seat)
   return (
     <Html
       position={[seat.position[0], seat.position[1] + 1.75, seat.position[2]]}
