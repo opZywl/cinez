@@ -133,7 +133,12 @@ function Footer() {
           </div>
         </div>
         <div className="mt-14 flex flex-wrap items-center justify-between gap-6 border-t border-line pt-7">
-          <p className="text-xs text-subtle">© {year} Cinez · {SITE.author.name}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-subtle">
+            <p>© {year} Cinez · {SITE.author.name}</p>
+            <Link to="/privacidade">Privacidade</Link>
+            <Link to="/termos">Termos</Link>
+            <Link to="/cookies">Cookies</Link>
+          </div>
           <button onClick={top} className="flex items-center gap-2 rounded-full border border-line bg-white/5 px-4 py-3 text-fg transition hover:bg-white/10">
             Voltar ao topo <ArrowUp size={15} />
           </button>

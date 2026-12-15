@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CreditCard, Info, LoaderCircle, QrCode, TriangleAlert, Wallet } from 'lucide-react'
-import { Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import { brl } from '../lib/format'
 import { CheckoutShell, PageLoader } from '../components/Checkout'
 import { useCheckout } from '../lib/useCheckout'
@@ -106,7 +106,7 @@ export default function PaymentPage() {
               <TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-300" />{problem}
             </p>
           )}
-          <p className="text-center text-sm text-muted">Simulação sem cobrança ou reserva de poltronas.</p>
+          <p className="text-center text-sm text-muted">Simulação sem cobrança ou reserva de poltronas. <Link to="/termos" className="text-accent hover:underline">Termos</Link></p>
           <Button variant="accent" className="w-full" onClick={pay} disabled={paying}>
             {phase === 'checking' ? <><LoaderCircle size={16} className="animate-spin" />Confirmando poltronas…</> : phase === 'issuing' ? 'Emitindo ingresso…' : `Simular pagamento · ${brl(total)}`}
           </Button>
