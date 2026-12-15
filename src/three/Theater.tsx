@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Canvas } from '@react-three/fiber'
 import { AdaptiveDpr, Html, PerformanceMonitor } from '@react-three/drei'
@@ -68,13 +68,14 @@ export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE
 }
 
 function ScreenTrailer({ trailer }: { trailer: string }) {
-  const points = useScreenPortal((s) => s.points)
   const mode = useScene((s) => s.mode)
-  const seated = mode === 'pov' || mode === 'show'
-  const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  const [on, setOn] = useState(!calm)
-  useEffect(() => { if (!seated) setOn(!calm) }, [seated, calm])
-  if (!seated || !points || !frameUsable(points, window.innerWidth, window.innerHeight)) return null
+  return mode === 'pov' || mode === 'show' ? <SeatedTrailer trailer={trailer} /> : null
+}
+
+function SeatedTrailer({ trailer }: { trailer: string }) {
+  const points = useScreenPortal((s) => s.points)
+  const [on, setOn] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  if (!points || !frameUsable(points, window.innerWidth, window.innerHeight)) return null
   const box = frameBox(points)
   return createPortal(
     <div className="pointer-events-none fixed z-30" style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>

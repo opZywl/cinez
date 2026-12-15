@@ -24,7 +24,6 @@ export const shareText = (ticket: SavedTicket) =>
 const utc = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 const escapeText = (value: string) => value.replace(/[\\;,]/g, '\\$&').replace(/\r\n?|\n/g, '\\n')
 
-// Cada linha do iCalendar pode ter até 75 octetos, inclusive o espaço de continuação.
 function fold(line: string) {
   const encoder = new TextEncoder()
   let bytes = 0

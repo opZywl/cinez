@@ -1,4 +1,3 @@
-// A lista de arquivos e a versão são geradas no build.
 const prefix = 'cinez-tickets:' + self.registration.scope + ':'
 const cacheName = prefix + '__VERSION__'
 const assets = new Set(__ASSETS__.map((path) => new URL(path, self.registration.scope).href))
@@ -32,7 +31,6 @@ self.addEventListener('fetch', (event) => {
       return (await cache.match(shell)) || Response.error()
     }))
   } else if (assets.has(url.href) && url.href !== shell) {
-    // O HTML usa crossorigin para JS e CSS. Procura pela mesma URL pública usada na instalação.
     event.respondWith(caches.open(cacheName).then(async (cache) => (await cache.match(url.href)) || fetch(request)))
   }
 })

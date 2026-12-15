@@ -1,7 +1,5 @@
 import { rowY, rowZ, type Layout, type Vec3 } from './layout'
 
-// Em salas panorâmicas a largura domina a escala. Enquadra a projeção e as
-// extremidades das fileiras no espaço da câmera, sem um FOV mínimo fixo.
 export function wideOverview(layout: Layout, pos: Vec3, aspect: number) {
   const { screen, room } = layout
   const bounds = [

@@ -1,8 +1,3 @@
-/**
- * object-fit: cover da imagem na tela do cinema.
- * PosterHorizontal do Ingresso costuma ser 4:1; a tela ~2.39:1 — precisa
- * encaixar pela altura e recortar as laterais (não esticar o UV no Y).
- */
 export function coverUV(u: number, v: number, imageAspect: number, screenAspect: number, faceBias = 0) {
   if (imageAspect > screenAspect) {
     const scale = screenAspect / imageAspect

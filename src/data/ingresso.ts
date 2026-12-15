@@ -76,7 +76,6 @@ const seatsKey = (id?: string) => ['assentos', id] as const
 async function loadSeats(id: string) {
   const map = await get<MapaAssentos>(`assentos/${id.slice(3)}`)
   const latest = queryClient.getQueryData<MapaAssentos>(seatsKey(id))
-  // Ao voltar do pagamento, a CDN ainda pode ter o mapa anterior à conferência.
   return latest && latest.updatedAt > map.updatedAt ? latest : map
 }
 
@@ -92,7 +91,6 @@ export function useIngressoSeats(id?: string, { live = true } = {}) {
   })
 }
 
-// A conferência não pode reutilizar o polling em andamento nem o cache da CDN.
 export async function fetchIngressoSeats(id: string) {
   const map = await get<MapaAssentos>(`conferencia/${id.slice(3)}`)
   await queryClient.cancelQueries({ queryKey: seatsKey(id) })

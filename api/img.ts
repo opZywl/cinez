@@ -3,7 +3,6 @@ export const config = { runtime: 'edge' }
 const ALLOWED = new Set(['image.tmdb.org'])
 const SIZES = new Set(['w185', 'w342', 'w500', 'w780', 'w1280', 'original'])
 
-/** Proxy leve: redireciona pro CDN do TMDB (sem sharp — evita 504 na Vercel). */
 export default async function handler(req: Request) {
   if (req.method !== 'GET') return new Response('Method not allowed', { status: 405 })
 

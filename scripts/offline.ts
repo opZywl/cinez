@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Plugin } from 'vite'
 
-// Inclui apenas a entrada e as dependências estáticas de Meus Ingressos, sem os módulos 3D.
 export const offlineTickets: Plugin = {
   name: 'offline-tickets',
   apply: 'build',

@@ -15,7 +15,6 @@ function pleats(folds: number, profile: (u: number, v: number, wave: number) => 
     const phase = u * folds * Math.PI * 2 + Math.sin(v * 4 + u * 18) * 0.24
     const wave = Math.sin(phase) + 0.14 * Math.cos(2 * phase)
     position.setXYZ(i, ...profile(u, v, wave))
-    // Escurece o interior de cada dobra e a barra junto ao chão.
     const light = (0.56 + wave * 0.42) * (0.4 + Math.min(0.6, v * 3))
     colors.set([light, light, light], i * 3)
   }

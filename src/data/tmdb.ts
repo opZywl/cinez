@@ -163,7 +163,6 @@ export function useNowPlaying(enabled = true) {
     queryKey: ['now-playing'],
     queryFn: fetchNowPlaying,
     enabled: enabled && BASE_URL === '/',
-    // Mostra o catálogo local na hora; troca pelo TMDB quando responder.
     placeholderData: LOCAL,
     retry: 1,
     retryDelay: 600,

@@ -8,7 +8,6 @@ export interface SeatAvailability {
   max: number
 }
 
-// O mapa está ordenado pela posição física, inclusive nas salas com numeração invertida.
 export function bestSeats({ layout, occupied, blocked, max }: SeatAvailability, count: number): SeatInfo[] {
   if (!Number.isInteger(count) || count < 1 || count > max) return []
   const center = (layout.cols - 1) / 2

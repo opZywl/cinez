@@ -42,7 +42,6 @@ const fragment = `
     return v;
   }
 
-  // object-fit: cover — espelha src/three/screenCover.ts
   vec2 coverUV(vec2 uv, float imageAspect, float screenAspect) {
     if (imageAspect > screenAspect) {
       float scale = screenAspect / imageAspect;

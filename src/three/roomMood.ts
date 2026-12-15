@@ -23,8 +23,6 @@ const VIP_COLOR = '#c9863a'
 
 const has = (tags: string[], name: string) => tags.some((tag) => tag.localeCompare(name, 'pt-BR', { sensitivity: 'base' }) === 0)
 
-// A luz segue o tipo que a API mandou na sessão. O primeiro que existir ganha a sala;
-// os demais continuam no nome, na ordem recebida.
 const LOOKS: { name: string; led: string; light: string; wall: string; velvet: string }[] = [
   { name: 'D-BOX', led: '#c4a0ff', light: '#d4c0ff', wall: '#241c2e', velvet: '#2a2040' },
   { name: 'Laser', led: '#5ec8ff', light: '#8ec8ff', wall: '#1a2433', velvet: '#1c3048' },

@@ -58,12 +58,14 @@ function fromTheater(t: CinemaAoVivo): Cinema {
   }
 }
 
+const NO_THEATERS: CinemaAoVivo[] = []
+
 export function useCinemas() {
   const cityId = useCinemaStore((s) => s.cityId) || CINEMAS[0].cityId
   const id = useCinemaStore((s) => s.cinemaId)
   const setCinema = useCinemaStore((s) => s.setCinema)
   const region = useCityCatalog(HAS_API ? cityId : undefined)
-  const theaters = region.data?.theaters ?? []
+  const theaters = region.data?.theaters ?? NO_THEATERS
   const list = theaters.length ? [...theaters.map(fromTheater), DEMO_CINEMA] : AVAILABLE_CINEMAS
   useEffect(() => {
     if (id === DEMO_CINEMA.id || !theaters.length || theaters.some((t) => t.id === id)) return
