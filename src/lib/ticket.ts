@@ -5,6 +5,19 @@ import { roomLabel } from '../data/catalog'
 const locationOf = (ticket: SavedTicket) => [ticket.cinema ?? 'Cinez', roomLabel(ticket.room)].join(' · ')
 const details = (ticket: SavedTicket) => `Poltronas ${ticket.seats.join(', ')}. Ingresso de demonstração, sem reserva.`
 
+export async function pinTicket(ticket: SavedTicket) {
+  if (!('Notification' in window)) return 'unsupported' as const
+  const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+  if (permission !== 'granted') return 'denied' as const
+  const title = ticket.filmTitle
+  const body = [ticket.time, ticket.seats.join(', ')].filter(Boolean).join(' · ')
+  const path = `ingresso/${ticket.code}`
+  const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined
+  if (registration) await registration.showNotification(title, { body, tag: `cinez-${ticket.code}`, data: { path } })
+  else new Notification(title, { body, tag: `cinez-${ticket.code}` })
+  return 'shown' as const
+}
+
 export const shareText = (ticket: SavedTicket) =>
   [ticket.filmTitle, locationOf(ticket), [formatDateShort(ticket.date), ticket.time].filter(Boolean).join(' às '), details(ticket)].join('\n')
 

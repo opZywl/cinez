@@ -52,6 +52,7 @@ export interface SessaoIngresso {
   blockMessage?: string
   midnightMessage?: string
   seatSelection?: boolean
+  bomboniere?: boolean
 }
 
 export interface CinemaAoVivo {
@@ -353,7 +354,7 @@ function toTheater(raw: RawTheater): CinemaAoVivo {
     lat: raw.geolocation?.lat,
     lng: raw.geolocation?.lng,
     url: raw.siteURL,
-    bomboniere: raw.properties?.hasBomboniere || undefined,
+    bomboniere: typeof raw.properties?.hasBomboniere === 'boolean' ? raw.properties.hasBomboniere : undefined,
   }
 }
 
@@ -390,6 +391,7 @@ async function programacao(cinemaId: string): Promise<Programacao> {
   const live = await optional<RawTheater[] | RawTheater>(`/theaters/${cinemaId}`)
   const theaters = Array.isArray(live) ? live : live ? [live] : []
   const theater = theaters.find((t) => String(t.id) === cinemaId) ?? theaters[0]
+  const liveTheater = theater ? toTheater(theater) : undefined
   const cityId = known?.cityId || (theater?.cityId != null ? String(theater.cityId) : '')
   if (!cityId) throw new Upstream(404)
   const cinema = known ?? {
@@ -415,7 +417,7 @@ async function programacao(cinemaId: string): Promise<Programacao> {
       films.set(movie.id, film)
       for (const room of movie.rooms ?? []) {
         for (const raw of room.sessions ?? []) {
-          sessions.push(toSession(raw, film.id, cinema.id, room.name, day.date))
+          sessions.push({ ...toSession(raw, film.id, cinema.id, room.name, day.date), bomboniere: liveTheater?.bomboniere })
           shows.set(film.id, (shows.get(film.id) ?? 0) + 1)
         }
       }
@@ -423,7 +425,7 @@ async function programacao(cinemaId: string): Promise<Programacao> {
   }
   sessions.sort((a, b) => a.day.localeCompare(b.day) || `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
   const ranked = [...films.values()].sort((a, b) => (shows.get(b.id) ?? 0) - (shows.get(a.id) ?? 0))
-  return { films: ranked, sessions, theater: theater ? toTheater(theater) : undefined }
+  return { films: ranked, sessions, theater: liveTheater }
 }
 
 async function sessao(id: string): Promise<SessaoDetalhe> {
@@ -432,7 +434,10 @@ async function sessao(id: string): Promise<SessaoDetalhe> {
   if (!cinemaId || !raw.event) throw new Upstream(404)
   const film = toFilm(raw.event)
   const day = raw.date?.localDate?.slice(0, 10) ?? ''
-  return { film, session: toSession(raw, film.id, cinemaId, raw.room ?? '', day) }
+  const live = await optional<RawTheater[] | RawTheater>(`/theaters/${cinemaId}`)
+  const theaters = Array.isArray(live) ? live : live ? [live] : []
+  const theater = theaters.find((item) => String(item.id) === cinemaId) ?? theaters[0]
+  return { film, session: { ...toSession(raw, film.id, cinemaId, raw.room ?? '', day), bomboniere: theater ? toTheater(theater).bomboniere : undefined } }
 }
 
 const SEAT_STATUS: Record<string, StatusAssento> = {

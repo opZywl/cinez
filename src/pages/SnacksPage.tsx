@@ -2,7 +2,10 @@ import { Suspense, lazy, useState } from 'react'
 import { ArrowRight, Candy, CupSoda, Popcorn, Utensils } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router'
 import { SNACKS, getSnack, type Snack, type SnackCategory } from '../data/catalog'
+import { isIngressoSession } from '../data/ingresso'
+import { cinemaById } from '../data/program'
 import { BASE_URL } from '../lib/base'
+import { snackStep } from '../lib/snacks'
 import { brl } from '../lib/format'
 import { CheckoutShell, PageLoader } from '../components/Checkout'
 import { useCheckout } from '../lib/useCheckout'
@@ -25,6 +28,38 @@ export default function SnacksPage() {
   if (ctx.status === 'invalid') return <Navigate to="/" replace />
   if (ctx.status === 'loading') return <PageLoader />
   if (seats.length === 0) return <Navigate to={`/compra/${ctx.session.id}/assentos`} replace />
+  const photo = <img src={`${BASE_URL}pipoca.webp`} alt="Pipoca e refrigerante" className="size-full object-cover" />
+  const cinema = cinemaById(ctx.session.cinemaId)
+  const offer = snackStep(isIngressoSession(ctx.session.id), ctx.session.bomboniere ?? cinema?.bomboniere)
+  if (offer === 'skip') return <Navigate to={`/compra/${ctx.session.id}/pagamento`} replace />
+  if (offer === 'counter') {
+    return (
+      <CheckoutShell
+        step="bomboniere"
+        film={ctx.film}
+        session={ctx.session}
+        title="Bomboniere"
+        subtitle={cinema?.name ? `${cinema.name} tem bomboniere.` : 'Este cinema tem bomboniere.'}
+        action={
+          <Button variant="accent" className="w-full" onClick={() => navigate(`/compra/${ctx.session.id}/pagamento`, { viewTransition: true })}>
+            Continuar <ArrowRight size={16} />
+          </Button>
+        }
+      >
+        <div className="relative h-56 overflow-hidden rounded-3xl border border-line sm:h-72">
+          {photo}
+        </div>
+        <p className="mt-6 max-w-lg leading-relaxed text-muted">
+          O cardápio e o preço ficam no balcão do cinema. Aqui a compra não inclui pipoca nem bebida.
+        </p>
+        {cinema?.url && (
+          <a href={cinema.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex text-sm text-accent hover:underline">
+            Ver o cinema
+          </a>
+        )}
+      </CheckoutShell>
+    )
+  }
 
   const popcornCount = SNACKS.filter((s) => s.size).reduce((n, s) => n + (snacks[s.id] ?? 0), 0)
   const shownSnack = shown ? getSnack(shown) : undefined
@@ -36,7 +71,6 @@ export default function SnacksPage() {
     else if (shown === s.id) setShown(firstShown({ ...snacks, [s.id]: 0 }))
   }
 
-  const photo = <img src={`${BASE_URL}pipoca.webp`} alt="Pipoca e refrigerante" className="size-full object-cover" />
   return (
     <CheckoutShell
       step="bomboniere"

@@ -46,7 +46,11 @@ export default function WherePlaying({ filmId, date }: { filmId: string; date?: 
               <h4 className="font-semibold lg:min-h-12">{cinema.name}</h4>
               <p className="mb-3 text-xs text-subtle">{cinema.city}</p>
               {query.isPending ? <p className="text-sm text-muted">Consultando…</p> : query.isError && !query.data ? (
-                <p className="text-sm text-muted">Programação indisponível. <button className="text-accent hover:underline" onClick={() => query.refetch()}>Tentar de novo</button></p>
+                <p className="text-sm text-muted">
+                  Programação indisponível
+                  {query.errorUpdatedAt ? ` · tentativa às ${new Date(query.errorUpdatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}.{' '}
+                  <button className="text-accent hover:underline" onClick={() => query.refetch()}>Tentar de novo</button>
+                </p>
               ) : !times.length ? <p className="text-sm text-muted">{active.length ? 'Sem sessões com esses filtros.' : 'Sem sessões nesse dia.'}</p> : (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
                   {times.map((s) => s.soldOut ? (

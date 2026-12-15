@@ -113,7 +113,7 @@ export function takenSeats(map: MapaAssentos, ids: string[]) {
   return ids.filter((id) => !free.has(id))
 }
 
-export function useIngressoSession(id?: string) {
+export function useIngressoSession(id?: string, { watch = false } = {}) {
   return useQuery({
     queryKey: ['sessao', id],
     queryFn: async () => {
@@ -123,5 +123,6 @@ export function useIngressoSession(id?: string) {
     enabled: isIngressoSession(id),
     placeholderData: () => (id ? cachedSession(id) : undefined),
     staleTime: FIVE_MINUTES,
+    refetchInterval: watch ? 20_000 : false,
   })
 }

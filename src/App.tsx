@@ -17,6 +17,7 @@ const ConfirmedPage = lazy(() => import('./pages/ConfirmedPage'))
 const MyTickets = lazy(() => import('./pages/MyTickets'))
 const FilmPage = lazy(() => import('./pages/FilmPage'))
 const LegalPage = lazy(() => import('./pages/LegalPage'))
+const TicketPage = lazy(() => import('./pages/TicketPage'))
 
 function NotFound() {
   return (
@@ -80,6 +81,7 @@ const router = createBrowserRouter(
             { path: '/', element: <Home />, handle: { title: 'Início' } },
             { path: '/filme/:id', element: page(<FilmPage />), handle: { title: 'Filme' } },
             { path: '/meus-ingressos', element: page(<MyTickets />), handle: { title: 'Meus ingressos' } },
+            { path: '/ingresso/:code', element: page(<TicketPage />), handle: { title: 'Ingresso' } },
             { path: '/privacidade', element: page(<LegalPage />), handle: { title: 'Privacidade' } },
             { path: '/termos', element: page(<LegalPage />), handle: { title: 'Termos' } },
             { path: '/cookies', element: page(<LegalPage />), handle: { title: 'Cookies' } },

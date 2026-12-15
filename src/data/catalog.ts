@@ -55,6 +55,7 @@ export interface Session {
   blockMessage?: string
   midnightMessage?: string
   seatSelection?: boolean
+  bomboniere?: boolean
 }
 
 export const roomLabel = (room: number | string) => (typeof room === 'number' ? `Sala ${room}` : room)

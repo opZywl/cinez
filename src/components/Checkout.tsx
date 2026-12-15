@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, Film as FilmIcon, Ticket } from 'lucide-react'
 import { Link } from 'react-router'
 import { sessionLabel, ticketPrices, type Film, type Session } from '../data/catalog'
+import { isIngressoSession } from '../data/ingresso'
 import { cinemaById } from '../data/program'
+import { snackStep } from '../lib/snacks'
 import { AccountButton } from './Account'
 import { brl, formatDateShort } from '../lib/format'
 import { lineItems, totalOf, useBooking } from '../store/booking'
@@ -16,6 +18,11 @@ const STEPS = [
 ] as const
 type StepSlug = (typeof STEPS)[number]['slug']
 
+export function checkoutSteps(session: Pick<Session, 'id' | 'cinemaId' | 'bomboniere'>) {
+  const hide = snackStep(isIngressoSession(session.id), session.bomboniere ?? cinemaById(session.cinemaId)?.bomboniere) === 'skip'
+  return hide ? STEPS.filter((step) => step.slug !== 'bomboniere') : [...STEPS]
+}
+
 export function PageLoader({ label = 'Carregando…' }: { label?: string }) {
   return (
     <div role="status" className="lamp fixed inset-0 grid place-items-center bg-ink">
@@ -27,14 +34,14 @@ export function PageLoader({ label = 'Carregando…' }: { label?: string }) {
   )
 }
 
-export function CheckoutHeader({ step, sessionId }: { step: StepSlug; sessionId: string }) {
-  const index = STEPS.findIndex((s) => s.slug === step)
+export function CheckoutHeader({ step, sessionId, steps = STEPS }: { step: StepSlug; sessionId: string; steps?: readonly { slug: StepSlug; label: string }[] }) {
+  const index = steps.findIndex((s) => s.slug === step)
   return (
     <header className="glass sticky top-0 z-40 border-b border-line" style={{ viewTransitionName: 'checkout-header' }}>
       <div className="mx-auto flex h-14 max-w-[1344px] items-center justify-between px-3 sm:h-[70px] sm:px-8">
         <Link viewTransition to="/" className="flex" aria-label="Cinez, início"><Logo className="text-xl sm:text-[1.65rem]" /></Link>
         <ol className="flex items-center gap-1.5 text-xs font-medium sm:gap-3 sm:text-sm" aria-label="Etapas da compra">
-          {STEPS.map((s, i) => {
+          {steps.map((s, i) => {
             const done = i < index
             const active = i === index
             const label = (
@@ -52,7 +59,7 @@ export function CheckoutHeader({ step, sessionId }: { step: StepSlug; sessionId:
                 ) : (
                   <span aria-current={active ? 'step' : undefined} className={`flex items-center gap-1 sm:gap-2 ${active ? 'text-accent' : 'text-subtle'}`}>{label}</span>
                 )}
-                {i < STEPS.length - 1 && <span className="h-px w-2 bg-line sm:w-7" />}
+                {i < steps.length - 1 && <span className="h-px w-2 bg-line sm:w-7" />}
               </li>
             )
           })}
@@ -113,10 +120,12 @@ export function CheckoutShell({ step, film, session, title, subtitle, children, 
   children: ReactNode
   action: ReactNode
 }) {
-  const previous = step === 'bomboniere' ? STEPS[0] : STEPS[1]
+  const steps = checkoutSteps(session)
+  const index = steps.findIndex((item) => item.slug === step)
+  const previous = steps[Math.max(0, index - 1)]
   return (
     <div className="lamp min-h-dvh">
-      <CheckoutHeader step={step} sessionId={session.id} />
+      <CheckoutHeader step={step} sessionId={session.id} steps={steps} />
       <main className="mx-auto max-w-[1160px] px-5 pt-7 pb-16 sm:px-8 md:pt-10">
         <Link viewTransition to={`/compra/${session.id}/${previous.slug}`} className="inline-flex items-center gap-2 text-sm text-muted hover:text-accent">
           <ArrowLeft size={15} />{previous.label}

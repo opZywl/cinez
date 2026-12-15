@@ -11,6 +11,7 @@ export interface Cinema {
   rooms?: number
   lat?: number
   lng?: number
+  bomboniere?: boolean
 }
 
 export const CINEMAS: Cinema[] = [

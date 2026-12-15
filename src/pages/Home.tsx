@@ -4,7 +4,8 @@ import { Link } from 'react-router'
 import { SNACKS, sessionLabel, sessionTag, type Film } from '../data/catalog'
 import type { Cinema } from '../data/cinemas'
 import { useStates } from '../data/ingresso'
-import { DEMO_CINEMA, useProgram, type Program } from '../data/program'
+import { DEMO_CINEMA, useCinema, useProgram, type Program } from '../data/program'
+import { snackStep } from '../lib/snacks'
 import { useUpcoming } from '../data/tmdb'
 import { BASE_URL } from '../lib/base'
 import { brl, formatDayMonth, formatDuration, isPast } from '../lib/format'
@@ -111,7 +112,6 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
   const [byTime, setByTime] = useState(false)
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState<string[]>([])
-  const setCinema = useCinemaStore((s) => s.setCinema)
   const { cinema, days, films, status } = program
   const day = days.includes(selected) ? selected : days[0]
   const all = day ? program.sessionsOn(day) : []
@@ -134,10 +134,11 @@ function Schedule({ program, onSelect }: { program: Program; onSelect: (s: Selec
     content = (
       <Notice>
         <p>Não conseguimos carregar a programação do {cinema.name} agora.</p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Button variant="accent" onClick={program.retry}>Tentar de novo</Button>
-          <Button variant="ghost" onClick={() => setCinema(DEMO_CINEMA.id)}>Ver sala de demonstração</Button>
-        </div>
+        <p className="text-sm text-muted">
+          {cinema.city}
+          {program.failedAt ? ` · tentativa às ${new Date(program.failedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}
+        </p>
+        <Button variant="accent" onClick={program.retry}>Tentar de novo</Button>
       </Notice>
     )
   } else if (!day) content = <Notice>Nenhuma sessão programada no {cinema.name} por enquanto.</Notice>
@@ -295,6 +296,8 @@ function Experience() {
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDialogElement>(null)
   const [seat, setSeat] = useState('F6')
+  const cinema = useCinema()
+  const offer = snackStep(cinema.id !== DEMO_CINEMA.id, cinema.bomboniere)
   useReveal(root)
   return (
     <div ref={root} className="lamp border-t border-line bg-surface/40">
@@ -323,29 +326,42 @@ function Experience() {
         <div data-reveal className="md:order-2">
           <p className="eyebrow flex items-center gap-2"><Popcorn size={17} />Bomboniere</p>
           <h2 className="headline mt-4 text-4xl sm:text-5xl">Pipoca quentinha, <em className="serif-accent text-accent-soft">sem fila.</em></h2>
-          <p className="mt-5 max-w-md leading-relaxed text-muted">Escolha seu combo junto com o ingresso. A gente leva tudo até sua poltrona antes do primeiro trailer.</p>
-          <Button variant="ghost" className="mt-6" onClick={() => menu.current?.showModal()}>Ver cardápio <ArrowRight size={16} /></Button>
+          {offer === 'skip' ? (
+            <p className="mt-5 max-w-md leading-relaxed text-muted">{cinema.name} não tem bomboniere. A compra segue direto para o pagamento.</p>
+          ) : offer === 'counter' ? (
+            <>
+              <p className="mt-5 max-w-md leading-relaxed text-muted">{cinema.name} tem bomboniere. O cardápio e o preço ficam no balcão — a compra do ingresso não inclui lanche.</p>
+              {cinema.url && <a href={cinema.url} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm text-accent hover:underline">Ver o cinema <ArrowRight size={16} /></a>}
+            </>
+          ) : (
+            <>
+              <p className="mt-5 max-w-md leading-relaxed text-muted">Escolha seu combo junto com o ingresso. A gente leva tudo até sua poltrona antes do primeiro trailer.</p>
+              <Button variant="ghost" className="mt-6" onClick={() => menu.current?.showModal()}>Ver cardápio <ArrowRight size={16} /></Button>
+            </>
+          )}
         </div>
         <img data-reveal className="aspect-[14/9] w-full rounded-3xl border border-line object-cover shadow-2xl" src={`${BASE_URL}pipoca.webp`} alt="Pipoca e refrigerante na poltrona de veludo" loading="lazy" />
       </Section>
-      <dialog ref={menu} aria-label="Cardápio da bomboniere" onClick={(e) => { if (e.target === menu.current) menu.current?.close() }}
-        className="m-auto max-h-[85dvh] w-[min(92%,520px)] rounded-3xl border border-line bg-surface text-fg backdrop:bg-black/75 backdrop:backdrop-blur-md">
-        <div className="px-6 pb-6">
-          <div className="sticky top-0 flex items-center justify-between bg-surface py-5">
-            <h2 className="headline text-3xl">Bomboniere</h2>
-            <button className="grid size-9 place-items-center rounded-full bg-elevated" aria-label="Fechar cardápio" onClick={() => menu.current?.close()}><X size={18} /></button>
+      {offer === 'menu' && (
+        <dialog ref={menu} aria-label="Cardápio da bomboniere" onClick={(e) => { if (e.target === menu.current) menu.current?.close() }}
+          className="m-auto max-h-[85dvh] w-[min(92%,520px)] rounded-3xl border border-line bg-surface text-fg backdrop:bg-black/75 backdrop:backdrop-blur-md">
+          <div className="px-6 pb-6">
+            <div className="sticky top-0 flex items-center justify-between bg-surface py-5">
+              <h2 className="headline text-3xl">Bomboniere</h2>
+              <button className="grid size-9 place-items-center rounded-full bg-elevated" aria-label="Fechar cardápio" onClick={() => menu.current?.close()}><X size={18} /></button>
+            </div>
+            <ul className="divide-y divide-dashed divide-line">
+              {SNACKS.map((s) => (
+                <li key={s.id} className="flex items-center justify-between gap-5 py-3 text-sm">
+                  <div><p className="font-medium">{s.name}</p><p className="text-subtle">{s.description}</p></div>
+                  <span className="shrink-0 text-accent tabular-nums">{brl(s.price)}</span>
+                </li>
+              ))}
+            </ul>
+            <ButtonLink className="mt-5 w-full" variant="accent" to="/#em-cartaz" onClick={() => menu.current?.close()}>Escolher filme</ButtonLink>
           </div>
-          <ul className="divide-y divide-dashed divide-line">
-            {SNACKS.map((s) => (
-              <li key={s.id} className="flex items-center justify-between gap-5 py-3 text-sm">
-                <div><p className="font-medium">{s.name}</p><p className="text-subtle">{s.description}</p></div>
-                <span className="shrink-0 text-accent tabular-nums">{brl(s.price)}</span>
-              </li>
-            ))}
-          </ul>
-          <ButtonLink className="mt-5 w-full" variant="accent" to="/#em-cartaz" onClick={() => menu.current?.close()}>Escolher filme</ButtonLink>
-        </div>
-      </dialog>
+        </dialog>
+      )}
     </div>
   )
 }

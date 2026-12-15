@@ -4,7 +4,7 @@ import { isPast, toISODate } from '../lib/format'
 import { useCinemaStore } from '../store/cinema'
 import { CINEMA, nextDays, sessionsFor, type Film, type Session } from './catalog'
 import { CINEMAS, type Cinema } from './cinemas'
-import { toFilm as ingressoFilm, useCityCatalog, useIngressoSchedule } from './ingresso'
+import { toFilm as ingressoFilm, useCityCatalog, useIngressoSchedule, type Schedule } from './ingresso'
 import type { CinemaAoVivo, FilmeIngresso } from '../../api/ingresso.ts'
 import { queryClient, useFilm, useNowPlaying } from './tmdb'
 import type { Catalogo } from '../../api/ingresso.ts'
@@ -26,6 +26,10 @@ export function cinemaById(id?: string) {
     const live = data?.theaters.find((t) => t.id === id)
     if (live) return fromTheater(live)
   }
+  for (const [, schedule] of queryClient.getQueriesData<Schedule>({ queryKey: ['programacao'] })) {
+    const theater = schedule?.theater
+    if (id && theater && theater.id === id) return fromTheater(theater)
+  }
   return AVAILABLE_CINEMAS.find((c) => c.id === id)
 }
 
@@ -40,7 +44,7 @@ function placeOf(t: CinemaAoVivo) {
 
 function fromTheater(t: CinemaAoVivo): Cinema {
   const known = CINEMAS.find((c) => c.id === t.id)
-  const live = { phone: t.phone, rooms: t.rooms, lat: t.lat, lng: t.lng, url: t.url ?? known?.url }
+  const live = { phone: t.phone, rooms: t.rooms, lat: t.lat, lng: t.lng, url: t.url ?? known?.url, bomboniere: t.bomboniere }
   if (known) return { ...known, ...live }
   return {
     id: t.id,
@@ -83,6 +87,7 @@ export interface Program {
   days: string[]
   sessionsOn: (day: string) => Session[]
   retry: () => void
+  failedAt?: number
 }
 
 function fillFilm(film: Film, extra?: FilmeIngresso): Film {
@@ -135,7 +140,7 @@ export function useProgram(): Program {
   }
 
   const live = remote.data?.theater
-  const cinema = live ? { ...selected, phone: live.phone ?? selected.phone, rooms: live.rooms ?? selected.rooms } : selected
+  const cinema = live ? { ...selected, phone: live.phone ?? selected.phone, rooms: live.rooms ?? selected.rooms, bomboniere: live.bomboniere, url: live.url ?? selected.url } : selected
   const featured = new Set(highlights)
   const sessions = remote.data?.sessions ?? []
   const films = (remote.data?.films ?? [])
@@ -152,6 +157,7 @@ export function useProgram(): Program {
     days: daysWithSessions(sessions),
     sessionsOn: (day) => sessions.filter((s) => dayOf(s) === day),
     retry: () => remote.refetch(),
+    failedAt: remote.isError ? remote.errorUpdatedAt : undefined,
   }
 }
 

@@ -1,12 +1,12 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { Armchair, ArrowRight, ArrowUpRight, Box, ChevronDown, Eye, Grid3X3, Hash, Info, LoaderCircle, Minus, Plus, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react'
 import { MAX_SEATS, sessionLabel, sessionTag, ticketPrices, type Film, type Session } from '../data/catalog'
-import { fetchIngressoSeats, isIngressoSession, onSeatsUpdate, takenSeats, useIngressoSeats } from '../data/ingresso'
+import { fetchIngressoSeats, isIngressoSession, onSeatsUpdate, takenSeats, useIngressoSeats, useIngressoSession } from '../data/ingresso'
 import { cinemaById, useFilmSessions } from '../data/program'
 import { needsConfirmation, seatKindLabel } from '../data/seats'
 import { brl, dayLabel, dayNumber, isPast } from '../lib/format'
-import { CheckoutHeader, PageLoader } from '../components/Checkout'
+import { CheckoutHeader, PageLoader, checkoutSteps } from '../components/Checkout'
 import { useCheckout } from '../lib/useCheckout'
 import { prefersMap, rememberView } from '../lib/viewMode'
 import { FilmDetails } from '../components/FilmDetails'
@@ -19,6 +19,7 @@ import { BestSeats } from '../components/BestSeats'
 import { useBooking } from '../store/booking'
 import { DEMO_LAYOUT, layoutFor, occupiedSeats, type Layout, type SeatInfo } from '../three/layout'
 import { roomMood } from '../three/roomMood'
+import { snackStep } from '../lib/snacks'
 import { useScene } from '../three/sceneStore'
 
 const Theater = lazy(() => import('../three/Theater'))
@@ -78,6 +79,35 @@ function useRoom(sessionId: string | undefined) {
 
 const outline = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-fg/20 bg-fg/5 px-6 text-sm font-semibold transition hover:border-fg/40 hover:bg-fg/10'
 
+function AgeNotice({ rating, onCancel, onConfirm }: { rating?: string; onCancel: () => void; onConfirm: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = dialog.current
+    if (!el) return
+    if (rating && !el.open) el.showModal()
+    if (!rating && el.open) el.close()
+  }, [rating])
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="age-title"
+      onClose={onCancel}
+      className="m-auto w-[min(92%,420px)] rounded-3xl border border-line bg-surface p-6 text-fg shadow-2xl backdrop:bg-black/70"
+    >
+      {rating && (
+        <>
+          <h2 id="age-title" className="text-lg font-semibold">Classificação {rating}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">Este filme não é recomendado para menores de {rating} anos.</p>
+          <div className="mt-6 flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => dialog.current?.close()}>Voltar</Button>
+            <Button variant="accent" size="sm" onClick={onConfirm}>Continuar</Button>
+          </div>
+        </>
+      )}
+    </dialog>
+  )
+}
+
 export default function SeatsPage() {
   const ctx = useCheckout({ restart: true })
   const navigate = useNavigate()
@@ -96,7 +126,9 @@ export default function SeatsPage() {
   const [infoOpen, setInfoOpen] = useState(false)
   const [pending, setPending] = useState<SeatInfo | null>(null)
   const [checking, setChecking] = useState(false)
+  const [askAge, setAskAge] = useState(false)
   const sessionId = ctx.session?.id
+  const watched = useIngressoSession(ctx.status === 'ready' && isIngressoSession(ctx.session.id) ? ctx.session.id : undefined, { watch: true })
   const { state, real, query } = useRoom(sessionId)
   const layoutKey = state.status === 'ready' ? state.room.layout.key : state.status
   const ready = ctx.status === 'ready'
@@ -151,9 +183,15 @@ export default function SeatsPage() {
     toggleSeat(seat.id, room.max)
   }
 
-  const proceed = async () => {
+  const proceed = async (clearedAge = false) => {
     if (checking || !seats.length) return
-    const go = () => navigate(`/compra/${session.id}/bomboniere`, { viewTransition: true })
+    if (film.rating && film.rating !== 'L' && !clearedAge) {
+      setAskAge(true)
+      return
+    }
+    setAskAge(false)
+    const next = snackStep(real, session.bomboniere ?? cinemaById(session.cinemaId)?.bomboniere) === 'skip' ? 'pagamento' : 'bomboniere'
+    const go = () => navigate(`/compra/${session.id}/${next}`, { viewTransition: true })
     if (!real) return go()
     setChecking(true)
     try {
@@ -262,10 +300,14 @@ export default function SeatsPage() {
     )
   }
 
-  const soldOut = !!room && room.free === 0 && !seats.length
+  const liveSession = watched.data?.session
+  const roomChanged = !!liveSession && String(liveSession.room) !== String(session.room)
+  const timeChanged = !!liveSession && liveSession.time !== session.time
+  const sessionGone = !!liveSession?.soldOut
+  const soldOut = sessionGone || (!!room && room.free === 0 && !seats.length)
   return (
     <div className="flex h-dvh min-h-[570px] flex-col bg-ink">
-      <CheckoutHeader step="assentos" sessionId={session.id} />
+      <CheckoutHeader step="assentos" sessionId={session.id} steps={checkoutSteps(session)} />
       <div className="relative z-10 border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[1344px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-2 sm:px-8 sm:py-3">
           <button onClick={() => setInfoOpen(true)} className="group flex min-w-0 items-center gap-3 text-left max-sm:max-w-[calc(100%-8rem)]" aria-label={`Sobre o filme ${film.title}`}>
@@ -279,6 +321,13 @@ export default function SeatsPage() {
             </span>
           </button>
           <SessionPicker film={film} session={session} onChange={(id) => !checking && navigate(`/compra/${id}/assentos`, { replace: true })} />
+          {(sessionGone || roomChanged || timeChanged) && (
+            <p role="status" className="basis-full text-sm text-amber-100">
+              {sessionGone && 'Esta sessão esgotou. '}
+              {roomChanged && `A sala agora é ${liveSession.room}. `}
+              {timeChanged && `O horário agora é ${liveSession.time}.`}
+            </p>
+          )}
           <button onClick={() => changeView(!flat)} disabled={!room} className="flex h-9 items-center gap-2 rounded-full border border-line bg-fg/5 px-3 text-xs font-medium transition hover:border-accent/60 disabled:opacity-40">
             {flat ? <><Box size={15} />Sala 3D</> : <><Grid3X3 size={15} />Mapa</>}
           </button>
@@ -327,7 +376,7 @@ export default function SeatsPage() {
                     </div>
                   </>
                 )}
-                <Button variant="accent" className="max-sm:px-3" disabled={!seats.length || checking || !room} onClick={proceed}>
+                <Button variant="accent" className="max-sm:px-3" disabled={!seats.length || checking || !room} onClick={() => proceed()}>
                   {checking ? <><LoaderCircle size={16} className="animate-spin" />Confirmando…</> : <>Continuar <ArrowRight size={16} /></>}
                 </Button>
               </div>
@@ -335,6 +384,7 @@ export default function SeatsPage() {
           )}
         </div>
       </div>
+      <AgeNotice rating={askAge ? film.rating : undefined} onCancel={() => setAskAge(false)} onConfirm={() => proceed(true)} />
       <SeatNotice
         seat={asking}
         onCancel={() => setPending(null)}
