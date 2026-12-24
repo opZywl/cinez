@@ -144,8 +144,9 @@ export function RootLayout() {
 
   return (
     <>
+      <a href="#conteudo" className="sr-only z-60 rounded-control bg-white px-5 py-3 font-semibold text-carbon focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-5 focus:py-3">Pular para o conteúdo</a>
       <Nav />
-      <main>
+      <main id="conteudo" tabIndex={-1} className="outline-none">
         <Outlet />
       </main>
       <Footer />
