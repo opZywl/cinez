@@ -207,9 +207,9 @@ export const LOCAL_FILMS: Film[] = [
 export const RATING_COLORS: Record<Rating, string> = {
   L: '#0c9447',
   '6': '#2f8f7a',
-  '10': '#0f7dc2',
+  '10': '#0b76b8',
   '12': '#e6b800',
-  '14': '#e8731a',
+  '14': '#d9620a',
   '16': '#d6191f',
   '18': '#111111',
 }

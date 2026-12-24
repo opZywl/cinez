@@ -9,11 +9,12 @@ interface Props {
   arrows?: boolean
   fade?: number
   active?: string
+  focusable?: boolean
 }
 
 const ARROW = 52
 
-export function Scroller({ children, label, className = '', contentClassName = '', arrows = true, fade = 40, active }: Props) {
+export function Scroller({ children, label, className = '', contentClassName = '', arrows = true, fade = 40, active, focusable = false }: Props) {
   const viewport = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ start: false, end: false })
@@ -72,7 +73,7 @@ export function Scroller({ children, label, className = '', contentClassName = '
 
   return (
     <div className={`relative min-w-0 pointer-coarse:[--arrow:0px] ${className}`}>
-      <div ref={viewport} className="no-scrollbar fade-x relative overflow-x-auto overscroll-x-contain" style={style}>
+      <div ref={viewport} tabIndex={focusable && (edges.start || edges.end) ? 0 : undefined} className="no-scrollbar fade-x relative overflow-x-auto overscroll-x-contain" style={style}>
         <div ref={content} role={label ? 'group' : undefined} aria-label={label} className={`flex w-max min-w-full ${contentClassName}`}>
           {children}
         </div>

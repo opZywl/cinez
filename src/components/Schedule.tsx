@@ -95,7 +95,7 @@ export function Schedule({ program, onSelect }: { program: Program; onSelect: (s
         <div className="mt-10 grid gap-x-12 gap-y-12 lg:grid-cols-2 2xl:grid-cols-3">
           {lineup.map(({ film, times }) => (
             <article key={film.id} className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] grid-rows-[auto_1fr] items-start gap-x-4 sm:grid-cols-[12.5rem_minmax(0,1fr)] sm:gap-x-6">
-              <button type="button" aria-label={`Sobre ${film.title}`} className="group relative block w-full sm:row-span-2" onClick={() => onSelect({ film, date: day })}>
+              <button type="button" aria-label={[`Sobre ${film.title}`, film.rating && `classificação ${film.rating}`].filter(Boolean).join(', ')} className="group relative block w-full sm:row-span-2" onClick={() => onSelect({ film, date: day })}>
                 <Poster film={film} sizes="(max-width: 640px) 112px, 200px" className="transition-transform duration-300 ease-glide group-hover:-translate-y-1.5" />
               </button>
               <div className="min-w-0">

@@ -134,20 +134,20 @@ function Chairs({ film, times = [], more }: { film: Film; times?: Session[]; mor
           className="chair"
           data-next={i === 0 || undefined}
           title={[sessionLabel(s), s.midnightMessage].filter(Boolean).join(' · ')}
-          aria-label={`${film.title} às ${s.time}, ${sessionLabel(s)}${s.price ? `, ${brl(s.price)}` : ''}`}
+          aria-label={[`${s.time} ${sessionTag(s)}`, film.title, sessionLabel(s), s.price && brl(s.price)].filter(Boolean).join(', ')}
         >
           <ChairShape />
           <span className="chair-text">
-            <span className="clock text-[length:calc(var(--chair-width)*.285)]">{s.time}</span>
+            <span className="clock text-[length:calc(var(--chair-width)*.285)]">{s.time}</span>{' '}
             <span className="text-[length:clamp(.75rem,calc(var(--chair-width)*.092),.875rem)] leading-none font-semibold">{sessionTag(s)}</span>
           </span>
         </Link>
       ))}
       {rest > 0 && (
-        <Link to={more} className="chair" aria-label={`Ver mais ${rest} horários de ${film.title}`}>
+        <Link to={more} className="chair" aria-label={`+${rest} horários de ${film.title}`}>
           <ChairShape />
           <span className="chair-text">
-            <span className="clock text-[length:calc(var(--chair-width)*.285)]">+{rest}</span>
+            <span className="clock text-[length:calc(var(--chair-width)*.285)]">+{rest}</span>{' '}
             <span className="text-[length:clamp(.75rem,calc(var(--chair-width)*.092),.875rem)] leading-none font-semibold">horários</span>
           </span>
         </Link>

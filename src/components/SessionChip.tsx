@@ -25,10 +25,10 @@ export function SessionChip({ session: s, film, onClick }: Props) {
       to={`/compra/${s.id}/assentos`}
       onClick={onClick}
       title={[sessionLabel(s), s.midnightMessage].filter(Boolean).join(' · ')}
-      aria-label={[film ? `${film} às ${s.time}` : s.time, sessionLabel(s), s.midnightMessage && 'madrugada', s.price && brl(s.price)].filter(Boolean).join(', ')}
+      aria-label={[`${s.time} ${caption}`.trim(), film, sessionLabel(s), s.midnightMessage && 'madrugada'].filter(Boolean).join(', ')}
       className={`${box} bg-fg text-ink transition-colors duration-150 hover:bg-seat hover:text-white focus-visible:bg-seat focus-visible:text-white`}
     >
-      <span className="clock text-[1.75rem]">{s.time}</span>
+      <span className="clock text-[1.75rem]">{s.time}</span>{' '}
       {caption && <span className="mt-0.5 text-xs leading-tight">{caption}</span>}
     </Link>
   )

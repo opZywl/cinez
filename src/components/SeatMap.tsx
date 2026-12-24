@@ -194,7 +194,7 @@ export function SeatLegend({ layout, blocked, mood = roomMood() }: { layout: Lay
   const plain = layout.seats.some((s) => s.kind === 'comum' && !seatFit(s.kind, mood).color)
   const item = 'flex shrink-0 items-center gap-2'
   return (
-    <Scroller label="Legenda" arrows={false} fade={18} className="min-w-0" contentClassName="items-center gap-x-5 py-1 text-sm text-muted sm:justify-center">
+    <Scroller label="Legenda" focusable arrows={false} fade={18} className="min-w-0" contentClassName="items-center gap-x-5 py-1 text-sm text-muted sm:justify-center">
       {plain && <span className={item}><Swatch color={SEAT_KINDS.comum.color} />{SEAT_KINDS.comum.legend}</span>}
       <span className={item}><Swatch color={MINE} />Sua</span>
       <span className={item}><Swatch color={OCCUPIED} />Ocupada</span>

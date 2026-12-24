@@ -287,88 +287,91 @@ export default function SeatsPage() {
   return (
     <div data-light="off" className="flex h-dvh min-h-[570px] flex-col bg-[#0b090c]! [&>header]:bg-transparent!">
       <CheckoutHeader step="assentos" sessionId={session.id} steps={checkoutSteps(session)} />
-      <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2.5 px-4 pb-3 sm:px-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_auto] lg:gap-x-10">
-        <button type="button" onClick={() => setInfoOpen(true)} className="group min-w-0 text-left" aria-label={`Sobre o filme ${film.title}`}>
-          <span className="flex items-center gap-2">
-            <span className="headline truncate pb-1 text-[1.55rem] text-nowrap! sm:text-[1.9rem] decoration-2 underline-offset-4 group-hover:underline">{film.title}</span>
-            <Info className="shrink-0 text-muted" size={17} />
-          </span>
-          <span className="block truncate text-sm text-muted">{[cinema?.name, sessionLabel(session)].filter(Boolean).join(' · ')}</span>
-        </button>
-        <SessionPicker film={film} session={session} onChange={(id) => !checking && navigate(`/compra/${id}/assentos`, { replace: true })} />
-        <div role="group" aria-label="Ver a sala em" className="flex rounded-control bg-fg/12 p-1 max-lg:col-start-2 max-lg:row-start-1">
-          {[false, true].map((map) => (
-            <button key={String(map)} type="button" disabled={!room} aria-pressed={flat === map} onClick={() => { if (flat !== map) changeView(map) }}
-              className="min-h-9 rounded-[6px] px-3 text-[.9375rem] font-medium transition-colors hover:bg-fg/12 disabled:opacity-50 aria-pressed:bg-fg aria-pressed:text-ink">
-              {map ? 'Mapa' : 'Sala 3D'}
+      <main className="flex min-h-0 flex-1 flex-col">
+        <h1 className="sr-only">Escolha de poltronas para {film.title}</h1>
+        <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2.5 px-4 pb-3 sm:px-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_auto] lg:gap-x-10">
+          <div className="min-w-0">
+            <button type="button" onClick={() => setInfoOpen(true)} className="group flex max-w-full items-center gap-2 text-left" aria-label={`Sobre o filme ${film.title}`}>
+              <span className="headline truncate pb-1 text-[1.55rem] text-nowrap! sm:text-[1.9rem] decoration-2 underline-offset-4 group-hover:underline">{film.title}</span>
+              <Info className="shrink-0 text-muted" size={17} />
             </button>
-          ))}
-        </div>
-        {(sessionGone || roomChanged || timeChanged) && (
-          <p role="status" className="col-span-full font-semibold text-accent">
-            {sessionGone && 'Esta sessão esgotou. '}
-            {roomChanged && `A sala agora é ${liveSession.room}. `}
-            {timeChanged && `O horário agora é ${liveSession.time}.`}
-          </p>
-        )}
-      </div>
-
-      <main aria-label="Escolha de poltronas" className="relative min-h-0 flex-1 overflow-hidden">
-        {stage}
-        {real && room && !focus && query.data && <LiveBadge failed={query.isRefetchError} updatedAt={Date.parse(query.data.updatedAt)} />}
-        {room && !soldOut && !focus && <div className="absolute bottom-3 left-3 sm:left-8"><BestSeats room={room} disabled={checking} /></div>}
-        {toast && <p role="status" className="enter absolute top-16 left-1/2 z-20 w-max max-w-[92%] -translate-x-1/2 rounded-control bg-white px-5 py-3 text-center font-semibold text-carbon">{toast.text}</p>}
-      </main>
-
-      <div className="relative z-10 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-6">
-        <div className="py-2.5 sm:py-3">{room && <SeatLegend layout={room.layout} blocked={room.blocked.size > 0} mood={mood} />}</div>
-        {focus && room
-          ? <FocusTicket seat={focus} room={room} mine={seats.includes(focus.id)} onBack={() => scene.setMode('overview')} onToggle={() => select(focus)} />
-          : (
-            <TicketBar
-              stub={checking ? <><LoaderCircle size={20} className="animate-spin" />Confirmando…</> : <>Continuar <ArrowRight size={20} /></>}
-              disabled={!seats.length || checking || !room}
-              onStub={() => proceed()}
-            >
-              {seats.length ? (
-                <>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-muted">{seats.length === 1 ? 'Sua poltrona' : 'Suas poltronas'}</p>
-                    <Scroller label="Poltronas escolhidas" arrows={false} fade={16} className="-ml-2" contentClassName="gap-0.5">
-                      {seats.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          className="clock group flex min-h-10 shrink-0 items-center gap-1 rounded-control px-2 text-[2rem] text-accent transition-colors hover:bg-fg/10"
-                          onClick={() => {
-                            const seat = room?.layout.byId.get(s)
-                            if (!seat) return
-                            if (flat) select(seat)
-                            else scene.focus(s)
-                          }}
-                          aria-label={flat ? `Remover ${s}` : `Ver da poltrona ${s}`}
-                        >
-                          {s}{flat ? <X size={17} strokeWidth={2.4} className="text-muted" /> : <Eye size={17} className="text-muted" />}
-                        </button>
-                      ))}
-                    </Scroller>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm text-muted">A partir de</p>
-                    <p className="clock mt-1 text-[1.7rem] sm:text-[2rem]">{brl(seats.length * ticketPrices(session).meia)}</p>
-                  </div>
-                </>
-              ) : (
-                <div className="min-w-0 py-1.5">
-                  <p className="headline text-[1.7rem] sm:text-[2rem]">{soldOut ? 'Sessão esgotada' : 'Toque nas poltronas livres'}</p>
-                  <p className="mt-1 truncate text-sm text-muted">
-                    {soldOut ? 'Escolha outro horário.' : `Inteira ${brl(ticketPrices(session).inteira)}, meia ${brl(ticketPrices(session).meia)}`}
-                  </p>
-                </div>
-              )}
-            </TicketBar>
+            <p className="truncate text-sm text-muted">{[cinema?.name, sessionLabel(session)].filter(Boolean).join(' · ')}</p>
+          </div>
+          <SessionPicker film={film} session={session} onChange={(id) => !checking && navigate(`/compra/${id}/assentos`, { replace: true })} />
+          <div role="group" aria-label="Ver a sala em" className="flex rounded-control bg-fg/12 p-1 max-lg:col-start-2 max-lg:row-start-1">
+            {[false, true].map((map) => (
+              <button key={String(map)} type="button" disabled={!room} aria-pressed={flat === map} onClick={() => { if (flat !== map) changeView(map) }}
+                className="min-h-9 rounded-[6px] px-3 text-[.9375rem] font-medium transition-colors hover:bg-fg/12 disabled:opacity-50 aria-pressed:bg-fg aria-pressed:text-ink">
+                {map ? 'Mapa' : 'Sala 3D'}
+              </button>
+            ))}
+          </div>
+          {(sessionGone || roomChanged || timeChanged) && (
+            <p role="status" className="col-span-full font-semibold text-accent">
+              {sessionGone && 'Esta sessão esgotou. '}
+              {roomChanged && `A sala agora é ${liveSession.room}. `}
+              {timeChanged && `O horário agora é ${liveSession.time}.`}
+            </p>
           )}
-      </div>
+        </div>
+
+        <section aria-label="Sala" className="relative min-h-0 flex-1 overflow-hidden">
+          {stage}
+          {real && room && !focus && query.data && <LiveBadge failed={query.isRefetchError} updatedAt={Date.parse(query.data.updatedAt)} />}
+          {room && !soldOut && !focus && <div className="absolute bottom-3 left-3 sm:left-8"><BestSeats room={room} disabled={checking} /></div>}
+          {toast && <p role="status" className="enter absolute top-16 left-1/2 z-20 w-max max-w-[92%] -translate-x-1/2 rounded-control bg-white px-5 py-3 text-center font-semibold text-carbon">{toast.text}</p>}
+        </section>
+
+        <div className="relative z-10 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-6">
+          <div className="py-2.5 sm:py-3">{room && <SeatLegend layout={room.layout} blocked={room.blocked.size > 0} mood={mood} />}</div>
+          {focus && room
+            ? <FocusTicket seat={focus} room={room} mine={seats.includes(focus.id)} onBack={() => scene.setMode('overview')} onToggle={() => select(focus)} />
+            : (
+              <TicketBar
+                stub={checking ? <><LoaderCircle size={20} className="animate-spin" />Confirmando…</> : <>Continuar <ArrowRight size={20} /></>}
+                disabled={!seats.length || checking || !room}
+                onStub={() => proceed()}
+              >
+                {seats.length ? (
+                  <>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-muted">{seats.length === 1 ? 'Sua poltrona' : 'Suas poltronas'}</p>
+                      <Scroller label="Poltronas escolhidas" arrows={false} fade={16} className="-ml-2" contentClassName="gap-0.5">
+                        {seats.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            className="clock group flex min-h-10 shrink-0 items-center gap-1 rounded-control px-2 text-[2rem] text-accent transition-colors hover:bg-fg/10"
+                            onClick={() => {
+                              const seat = room?.layout.byId.get(s)
+                              if (!seat) return
+                              if (flat) select(seat)
+                              else scene.focus(s)
+                            }}
+                            aria-label={flat ? `Remover ${s}` : `Ver da poltrona ${s}`}
+                          >
+                            {s}{flat ? <X size={17} strokeWidth={2.4} className="text-muted" /> : <Eye size={17} className="text-muted" />}
+                          </button>
+                        ))}
+                      </Scroller>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm text-muted">A partir de</p>
+                      <p className="clock mt-1 text-[1.7rem] sm:text-[2rem]">{brl(seats.length * ticketPrices(session).meia)}</p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="min-w-0 py-1.5">
+                    <p className="headline text-[1.7rem] sm:text-[2rem]">{soldOut ? 'Sessão esgotada' : 'Toque nas poltronas livres'}</p>
+                    <p className="mt-1 truncate text-sm text-muted">
+                      {soldOut ? 'Escolha outro horário.' : `Inteira ${brl(ticketPrices(session).inteira)}, meia ${brl(ticketPrices(session).meia)}`}
+                    </p>
+                  </div>
+                )}
+              </TicketBar>
+            )}
+        </div>
+      </main>
       <AgeNotice rating={askAge ? film.rating : undefined} onCancel={() => setAskAge(false)} onConfirm={() => proceed(true)} />
       <SeatNotice
         seat={asking}
@@ -466,10 +469,10 @@ function SessionPicker({ film, session, onChange }: { film: Film; session: Sessi
             disabled={isPast(s.date, s.time) || s.soldOut}
             onClick={() => onChange(s.id)}
             title={[sessionLabel(s), s.midnightMessage, s.soldOut ? s.blockMessage || 'Sessão lotada' : ''].filter(Boolean).join(' · ')}
-            aria-label={`${s.time}, ${s.soldOut ? 'lotada, ' : ''}${sessionLabel(s)}`}
+            aria-label={`${s.time} ${s.soldOut ? 'Lotada' : sessionTag(s)}, ${sessionLabel(s)}`}
             className="flex h-11 shrink-0 items-baseline gap-1.5 rounded-control px-3 pt-2 transition-colors hover:bg-fg/12 disabled:opacity-40 aria-pressed:bg-fg aria-pressed:text-ink"
           >
-            <span className="clock text-[1.7rem]">{s.time}</span>
+            <span className="clock text-[1.7rem]">{s.time}</span>{' '}
             <span className="text-xs font-semibold">{s.soldOut ? 'Lotada' : sessionTag(s)}</span>
           </button>
         ))}
