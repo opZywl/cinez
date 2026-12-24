@@ -8,12 +8,12 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/dm-sans':
+      '@fontsource-variable/special-gothic':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/fraunces':
-        specifier: ^5.3.2
-        version: 5.3.2
+      '@fontsource/special-gothic-condensed-one':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@react-three/drei':
         specifier: ^10.7.9
         version: 10.7.9(@react-three/fiber@9.8.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.3)(@types/three@0.187.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
@@ -103,11 +103,11 @@ packages:
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
 
-  '@fontsource-variable/dm-sans@5.3.1':
-    resolution: {integrity: sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg==}
+  '@fontsource-variable/special-gothic@5.3.1':
+    resolution: {integrity: sha512-1NnAUFskZ2zaUctb97g8GBIVIkwMIqzdzZitsL4sEjTbzuumIy+/FTbH7dwIXK1LTm5YxXbaliTLs9eDnB4cEg==}
 
-  '@fontsource-variable/fraunces@5.3.2':
-    resolution: {integrity: sha512-OGyiJOTaae2Wf6PO26LGuXTAgZTV11gb0vqs+F6xpmk5OkUvnCArlIT//2yV78XgYGvrgDPUJzC4Gq9jdso7DQ==}
+  '@fontsource/special-gothic-condensed-one@5.3.1':
+    resolution: {integrity: sha512-5m5Ky5vaHmpPdxB7FbK7vnc+HVkHbaBKRL8H3ZZ7zpMTcXBOyryqZKiOCZmRqXDL+nRu6NFmPCf2MlXbYWmmbw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1512,9 +1512,9 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@fontsource-variable/dm-sans@5.3.1': {}
+  '@fontsource-variable/special-gothic@5.3.1': {}
 
-  '@fontsource-variable/fraunces@5.3.2': {}
+  '@fontsource/special-gothic-condensed-one@5.3.1': {}
 
   '@img/colour@1.1.0': {}
 

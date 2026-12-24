@@ -21,6 +21,8 @@ export function dayLabel(iso: string, today = toISODate(new Date())) {
 
 export const dayNumber = (iso: string) => parseISODate(iso).getDate()
 
+export const monthName = (iso: string) => parseISODate(iso).toLocaleDateString('pt-BR', { month: 'long' })
+
 export const formatDateLong = (iso: string) =>
   parseISODate(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -34,6 +36,18 @@ export const formatDateShort = (iso: string) => {
 
 export const formatDayMonth = (iso: string) =>
   parseISODate(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace(/\./g, '').replace(' de ', ' ')
+
+const PARTICLES = new Set(['a', 'à', 'ao', 'aos', 'as', 'às', 'com', 'da', 'das', 'de', 'do', 'dos', 'e', 'em', 'na', 'nas', 'no', 'nos', 'o', 'os', 'para', 'pela', 'pelo', 'por', 'um', 'uma'])
+
+export function tidyTitle(title: string) {
+  if (title === title.toLocaleUpperCase('pt-BR')) return title
+  const words = title.split(' ')
+  return words.map((word, i) => {
+    const small = word.toLocaleLowerCase('pt-BR')
+    const inside = i > 0 && i < words.length - 1 && /[\p{L}\p{N}'’,]$/u.test(words[i - 1])
+    return inside && word === cap(small) && PARTICLES.has(small) ? small : word
+  }).join(' ')
+}
 
 export const formatDuration = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`
 

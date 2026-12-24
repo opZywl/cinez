@@ -14,6 +14,7 @@ export interface SavedTicket {
   filmTitle: string
   duration?: number
   poster?: string
+  still?: string
   date: string
   time: string
   room: number | string

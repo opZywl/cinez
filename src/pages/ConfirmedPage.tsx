@@ -1,12 +1,13 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { ArrowRight, CircleCheck } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router'
 import { PageLoader } from '../components/Checkout'
+import { FilmLight } from '../components/Auditorium'
 import { SceneBoundary } from '../components/SceneBoundary'
 import { Ticket } from '../components/Ticket'
 import { Button } from '../components/ui'
+import { stillOf } from '../data/catalog'
 import { isIngressoSession, useIngressoSeats } from '../data/ingresso'
-import { BASE_URL } from '../lib/base'
 import { useCheckout } from '../lib/useCheckout'
 import { prefersMap } from '../lib/viewMode'
 import { useAccount } from '../store/account'
@@ -60,8 +61,7 @@ export default function ConfirmedPage() {
   }
 
   return (
-    <main className="relative grid min-h-dvh place-items-center bg-ink">
-      <img src={`${BASE_URL}sala.webp`} alt="" className="fixed inset-0 size-full object-cover" />
+    <main data-light="off" className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-[#0b090c]!">
       {!reveal ? (
         <>
           <div className="fixed inset-0">
@@ -81,21 +81,24 @@ export default function ConfirmedPage() {
               </Suspense>
             </SceneBoundary>}
           </div>
-          <Button variant="accent" className="fixed bottom-8 z-10" onClick={() => setShowTicket(true)}>
-            Ver ingresso agora <ArrowRight size={16} />
+          <Button variant="film" size="lg" className="fixed bottom-8 z-10" onClick={() => setShowTicket(true)}>
+            Ver ingresso agora <ArrowRight size={18} />
           </Button>
         </>
       ) : (
-        <div className="enter relative flex w-full min-w-0 flex-col items-center px-4 py-8 text-center sm:py-16">
-          <p className="eyebrow flex items-center gap-2"><CircleCheck size={17} />Compra confirmada</p>
-          <h1 className="headline mt-3 mb-7 text-4xl sm:mb-10 sm:text-6xl">Bom filme!</h1>
-          <Ticket ticket={ticket} />
-          <p className="mt-6 text-sm text-muted">Ingresso de demonstração. Nenhuma cobrança ou reserva foi feita.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3 max-sm:w-full max-sm:max-w-xs max-sm:flex-col-reverse">
-            <Button variant="ghost" onClick={() => leave('/')}>Voltar ao início</Button>
-            <Button variant="accent" onClick={() => leave('/meus-ingressos')}>Meus ingressos</Button>
+        <>
+          <FilmLight still={stillOf(film) ?? film.poster} />
+          <div className="enter flex w-full min-w-0 flex-col items-center px-4 py-10 sm:py-16">
+            <h1 className="headline text-center text-[clamp(4.4rem,13vw,10rem)]">Bom filme!</h1>
+            <p className="mt-2 mb-9 text-center text-lg sm:mb-12">Compra confirmada. Este é o seu ingresso.</p>
+            <Ticket ticket={ticket} />
+            <div className="mt-10 flex flex-wrap justify-center gap-2">
+              <Button size="lg" onClick={() => leave('/meus-ingressos')}>Meus ingressos</Button>
+              <Button size="lg" variant="quiet" onClick={() => leave('/')}>Voltar ao início</Button>
+            </div>
+            <p className="mt-6 text-center text-sm text-muted">Ingresso de demonstração. Nenhuma cobrança ou reserva foi feita.</p>
           </div>
-        </div>
+        </>
       )}
     </main>
   )

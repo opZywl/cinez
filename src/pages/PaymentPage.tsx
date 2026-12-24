@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { CreditCard, Info, LoaderCircle, QrCode, TriangleAlert, Wallet } from 'lucide-react'
+import { CreditCard, LoaderCircle, QrCode, Wallet } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { brl } from '../lib/format'
 import { CheckoutShell, PageLoader } from '../components/Checkout'
 import { useCheckout } from '../lib/useCheckout'
 import { useAccount } from '../store/account'
 import { Button, Stepper } from '../components/ui'
-import { ticketPrices, type TicketKind } from '../data/catalog'
+import { stillOf, ticketPrices, type TicketKind } from '../data/catalog'
 import { fetchIngressoSeats, isIngressoSession, takenSeats } from '../data/ingresso'
 import { cinemaById } from '../data/program'
 import { lineItems, totalOf, useBooking } from '../store/booking'
@@ -78,6 +78,7 @@ export default function PaymentPage() {
         filmTitle: film.title,
         duration: film.duration,
         poster: film.poster,
+        still: stillOf(film),
         date: session.date,
         time: session.time,
         room: session.room,
@@ -101,47 +102,42 @@ export default function PaymentPage() {
       subtitle="Confira os ingressos e escolha como pagar."
       action={user ? (
         <div className="space-y-3">
-          {problem && (
-            <p role="alert" className="flex items-start gap-2 rounded-xl border border-amber-300/25 bg-amber-300/10 px-3 py-2.5 text-sm text-amber-100">
-              <TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-300" />{problem}
-            </p>
-          )}
-          <p className="text-center text-sm text-muted">Simulação sem cobrança ou reserva de poltronas. <Link to="/termos" className="text-accent hover:underline">Termos</Link></p>
-          <Button variant="accent" className="w-full" onClick={pay} disabled={paying}>
-            {phase === 'checking' ? <><LoaderCircle size={16} className="animate-spin" />Confirmando poltronas…</> : phase === 'issuing' ? 'Emitindo ingresso…' : `Simular pagamento · ${brl(total)}`}
+          {problem && <p role="alert" className="font-semibold text-danger">{problem}</p>}
+          <Button size="lg" className="w-full" onClick={pay} disabled={paying}>
+            {phase === 'checking' ? <><LoaderCircle size={18} className="animate-spin" />Confirmando poltronas…</> : phase === 'issuing' ? 'Emitindo ingresso…' : `Simular pagamento de ${brl(total)}`}
           </Button>
+          <p className="text-center text-sm text-muted">Simulação sem cobrança ou reserva de poltronas. <Link to="/termos" className="text-fg underline underline-offset-2 hover:text-accent">Termos</Link></p>
         </div>
       ) : (
-        <div className="space-y-4">
-          <p className="text-sm text-muted">Entre para guardar o ingresso neste navegador.</p>
-          <Button variant="accent" className="w-full" onClick={openAuth}>Entrar para pagar</Button>
+        <div className="space-y-3">
+          <Button size="lg" className="w-full" onClick={openAuth}>Entrar para pagar</Button>
+          <p className="text-center text-sm text-muted">Entre para guardar o ingresso neste navegador.</p>
         </div>
       )}
     >
       <fieldset disabled={paying}>
-        <legend className="eyebrow mb-4">Ingressos · {state.seats.length} {state.seats.length === 1 ? 'poltrona' : 'poltronas'}</legend>
+        <legend className="headline text-[2.3rem]">Ingressos para {state.seats.length} {state.seats.length === 1 ? 'poltrona' : 'poltronas'}</legend>
         <TicketTypes prices={prices} />
       </fieldset>
-      <fieldset className="mt-9 grid gap-2.5" disabled={paying}>
-        <legend className="eyebrow mb-4">Forma de pagamento</legend>
-        {METHODS.map(({ id, label, hint, icon: Icon }) => (
-          <label
-            key={id}
-            className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 transition hover:border-fg/30 has-checked:border-accent/70 has-checked:bg-accent/8 sm:gap-4 sm:px-5"
-          >
-            <Icon size={22} className={method === id ? 'text-accent' : 'text-muted'} />
-            <span className="flex-1">
-              <span className="block font-medium">{label}</span>
-              <span className="text-sm text-muted">{hint}</span>
-            </span>
-            <input type="radio" name="method" value={id} checked={method === id} onChange={() => setMethod(id)} className="size-5 accent-accent" />
-          </label>
-        ))}
+      <fieldset className="mt-12" disabled={paying}>
+        <legend className="headline text-[2.3rem]">Forma de pagamento</legend>
+        <div className="mt-4 grid gap-2.5 md:grid-cols-3">
+          {METHODS.map(({ id, label, hint, icon: Icon }) => (
+            <label
+              key={id}
+              className="relative flex cursor-pointer items-center gap-4 rounded-card bg-elevated p-4 transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-subtle)] has-checked:shadow-[inset_0_0_0_3px_var(--color-fg)] has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent md:flex-col md:items-start md:p-5"
+            >
+              <Icon size={30} strokeWidth={1.9} />
+              <span className="flex-1">
+                <span className="block text-lg leading-snug font-semibold">{label}</span>
+                <span className="text-muted">{hint}</span>
+              </span>
+              <input type="radio" name="method" value={id} checked={method === id} onChange={() => setMethod(id)} className="size-5 accent-fg outline-none md:absolute md:top-5 md:right-5" />
+            </label>
+          ))}
+        </div>
       </fieldset>
-      <p className="mt-6 flex items-start gap-2.5 text-sm leading-relaxed text-muted">
-        <Info className="mt-0.5 shrink-0 text-accent" size={17} />
-        Compra de demonstração. Nenhuma cobrança será feita.
-      </p>
+      <p className="mt-6 text-muted">Compra de demonstração. Nenhuma cobrança será feita.</p>
     </CheckoutShell>
   )
 }
@@ -153,15 +149,15 @@ function TicketTypes({ prices }: { prices: Record<TicketKind, number> }) {
     { label: 'Meia-entrada', hint: 'Apresente o comprovante na entrada', price: prices.meia, value: meia, set: setMeia },
   ]
   return (
-    <ul className="panel divide-y divide-line px-4 sm:px-6">
+    <ul className="mt-3 border-t-2 border-fg">
       {rows.map((r) => (
-        <li key={r.label} className="flex items-center justify-between gap-3 py-4">
-          <div>
-            <p className="font-medium">{r.label}</p>
-            <p className="mt-0.5 text-sm text-muted">{r.hint}</p>
+        <li key={r.label} className="flex items-center justify-between gap-4 border-b border-line py-4">
+          <div className="min-w-0">
+            <p className="text-lg leading-snug font-semibold">{r.label}</p>
+            <p className="text-muted">{r.hint}</p>
           </div>
-          <div className="flex shrink-0 flex-col items-center gap-1.5 sm:flex-row sm:gap-5">
-            <span className="text-sm font-medium text-accent-soft tabular-nums">{brl(r.price)}</span>
+          <div className="flex shrink-0 items-center gap-4 max-sm:flex-col max-sm:items-end max-sm:gap-2 sm:gap-8">
+            <span className="clock text-[1.7rem]">{brl(r.price)}</span>
             <Stepper label={r.label} value={r.value} onChange={r.set} max={seats.length} />
           </div>
         </li>

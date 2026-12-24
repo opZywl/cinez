@@ -42,6 +42,8 @@ function placeOf(t: CinemaAoVivo) {
   return place || t.name
 }
 
+const calm = (name: string) => (name.length > 5 && name === name.toUpperCase() ? name.charAt(0) + name.slice(1).toLowerCase() : name)
+
 function fromTheater(t: CinemaAoVivo): Cinema {
   const known = CINEMAS.find((c) => c.id === t.id)
   const live = { phone: t.phone, rooms: t.rooms, lat: t.lat, lng: t.lng, url: t.url ?? known?.url, bomboniere: t.bomboniere }
@@ -50,7 +52,7 @@ function fromTheater(t: CinemaAoVivo): Cinema {
     id: t.id,
     cityId: t.cityId,
     name: t.name,
-    chain: t.chain,
+    chain: calm(t.chain),
     place: placeOf(t),
     city: t.city,
     address: t.address,
@@ -173,7 +175,7 @@ export function useResolvedFilm(id?: string) {
   const raw = [...(catalog.data?.films ?? []), ...(catalog.data?.premieres ?? [])].find((film) => film.id === id)
   const film = listed ?? (raw ? ingressoFilm(raw) : remote.data)
   const loading = !film && (ingresso ? catalog.isLoading || program.status === 'loading' : remote.isLoading)
-  return { film, loading, cinema: program.cinema }
+  return { film, loading, program }
 }
 
 export function useFilmSessions(film: Film, cinemaId?: string) {

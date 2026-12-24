@@ -44,6 +44,7 @@ test('compra na sala de demonstração, calendário, compartilhamento e acesso o
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.route('**/api/ingresso/**', (route) => route.fulfill({ status: 503 }))
   await page.goto('/')
+  await page.getByRole('button', { name: /trocar cinema/ }).click()
   await page.getByRole('button', { name: /Cinez Sala de demonstração/ }).click()
   await page.locator('#em-cartaz a[href*="/assentos"]').first().click()
   const free = page.getByRole('button', { name: /^Fila .*disponível$/ }).first()

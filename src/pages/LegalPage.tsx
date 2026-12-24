@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
+import { Section } from '../components/ui'
 import { SITE } from '../data/site'
 
 const email = SITE.socials.find((item) => item.id === 'email')!
@@ -34,7 +35,7 @@ const docs: { path: string; label: string; lead: string; sections: { title: stri
       },
       {
         title: 'Contato',
-        body: <>Dúvida sobre estes dados: <a href={email.href} className="text-accent hover:underline">{email.href.replace('mailto:', '')}</a>.</>,
+        body: <>Dúvida sobre estes dados: <a href={email.href} className="font-semibold text-fg underline decoration-2 underline-offset-4 hover:text-accent">{email.href.replace('mailto:', '')}</a>.</>,
       },
     ],
   },
@@ -86,30 +87,25 @@ export default function LegalPage() {
   const { pathname } = useLocation()
   const doc = docs.find((item) => item.path === pathname) ?? docs[0]
   return (
-    <article className="mx-auto max-w-3xl px-5 pt-28 pb-20 sm:px-8">
-      <nav aria-label="Documentos" className="flex flex-wrap gap-2">
-        {docs.map((item) => (
-          <Link
-            key={item.path}
-            to={item.path}
-            aria-current={item.path === doc.path ? 'page' : undefined}
-            className="rounded-full border border-line px-3 py-1.5 text-sm text-muted transition hover:border-accent/50 aria-[current=page]:border-accent aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent"
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
-      <h1 className="headline mt-8 text-4xl sm:text-5xl">{doc.label}</h1>
-      <p className="mt-3 text-sm text-subtle">Atualizado em {UPDATED}</p>
-      <p className="mt-6 text-lg leading-relaxed text-muted">{doc.lead}</p>
-      <div className="mt-10 space-y-8">
-        {doc.sections.map((section) => (
-          <section key={section.title}>
-            <h2 className="text-lg font-semibold text-fg">{section.title}</h2>
-            <p className="mt-2 leading-relaxed text-muted">{section.body}</p>
-          </section>
-        ))}
-      </div>
+    <article data-light="on">
+      <Section className="grid gap-x-16 gap-y-10 pt-28 pb-24 sm:pt-36 lg:grid-cols-[minmax(0,1fr)_minmax(0,44rem)]">
+        <header className="lg:sticky lg:top-32 lg:h-fit">
+          <h1 className="headline text-[clamp(3.4rem,8vw,7.5rem)]">{doc.label}</h1>
+          <p className="mt-4 text-muted">Atualizado em {UPDATED}</p>
+          <nav aria-label="Documentos" className="mt-7 flex flex-wrap gap-2">
+            {docs.map((item) => <Link key={item.path} to={item.path} aria-current={item.path === doc.path ? 'page' : undefined} className="chip">{item.label}</Link>)}
+          </nav>
+        </header>
+        <div>
+          <p className="text-xl leading-relaxed sm:text-2xl sm:leading-relaxed">{doc.lead}</p>
+          {doc.sections.map((section) => (
+            <section key={section.title} className="mt-9 border-t border-line pt-7">
+              <h2 className="headline text-[2.1rem]">{section.title}</h2>
+              <p className="mt-3 text-lg leading-relaxed text-muted">{section.body}</p>
+            </section>
+          ))}
+        </div>
+      </Section>
     </article>
   )
 }

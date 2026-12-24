@@ -1,10 +1,12 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Accessibility, Activity, Ban, Crown, HandHelping, Hash, Heart, Minus, MoveHorizontal, PersonStanding, Plus, RotateCcw, Sofa, type LucideIcon } from 'lucide-react'
 import { SEAT_KINDS, seatKindLabel } from '../data/seats'
 import type { Layout, SeatInfo, SeatKind } from '../three/layout'
 import { roomMood, seatFit, type RoomMood } from '../three/roomMood'
 import { Scroller } from './Scroller'
-import { Button } from './ui'
+import { toolClass, toolIcon } from './buttonClass'
+import { Button, Dialog } from './ui'
+import './seat-map.css'
 
 const ICONS: Partial<Record<SeatKind, LucideIcon>> = {
   cadeirante: Accessibility,
@@ -18,7 +20,8 @@ const ICONS: Partial<Record<SeatKind, LucideIcon>> = {
 }
 
 const ZOOMS = [1, 1.45, 2, 2.7]
-const OCCUPIED = '#3b3134'
+const OCCUPIED = '#463f4a'
+const MINE = '#ffeb9c'
 
 type SeatState = 'free' | 'mine' | 'occupied' | 'blocked'
 
@@ -30,10 +33,11 @@ interface MapProps {
   blocked: Set<string>
   selected: string[]
   mood?: RoomMood
+  still?: string
   onSelect: (seat: SeatInfo) => void
 }
 
-export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood(), onSelect }: MapProps) {
+export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood(), still, onSelect }: MapProps) {
   const box = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState<{ w: number; h: number } | null>(null)
   const [level, setLevel] = useState(0)
@@ -55,8 +59,10 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
   const usable = area ? area.w - 36 : 0
   const wide = usable / (2.44 + cols * 1.14)
   const byWidth = wide * 1.15 >= 16 ? wide : (usable - 32) / (0.14 + cols * 1.14)
-  const fit = area ? Math.min(byWidth, (area.h - 180) / (lines * 1.14)) : 24
-  const seat = Math.round(Math.max(numbers ? 22 : 11, Math.min(38, fit)) * ZOOMS[level] * 10) / 10
+  const roomy = !!area && area.w >= 900
+  const screen = area ? Math.round(Math.max(40, Math.min(124, area.h * (roomy ? 0.18 : 0.13)))) : 0
+  const fit = area ? Math.min(byWidth, (area.h - screen - (roomy ? 62 : 158)) / (lines * 1.14)) : 24
+  const seat = Math.round(Math.max(numbers ? 24 : 10, Math.min(40, fit)) * ZOOMS[level] * 10) / 10
   const gap = Math.round(seat * 0.14 * 10) / 10
   const label = Math.max(16, seat * 1.15)
 
@@ -84,12 +90,20 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
     setLevel(next)
   }
 
+  const touch = (info: SeatInfo) => {
+    const el = box.current
+    if (!el || level || seat >= 20 || !window.matchMedia('(pointer: coarse)').matches) return onSelect(info)
+    anchor.current = { x: (info.col + 1.5) / (cols + 2), y: (info.line + 4) / (lines + 5) }
+    setLevel(ZOOMS.findIndex((zoom) => zoom * seat >= 22 || zoom === ZOOMS.at(-1)))
+  }
+
   const stateOf = (id: string): SeatState => (mine.has(id) ? 'mine' : occupied.has(id) ? 'occupied' : blocked.has(id) ? 'blocked' : 'free')
 
   return (
-    <div className="absolute inset-0">
-      <div ref={box} className="thin-scrollbar lamp absolute inset-0 overflow-auto overscroll-contain">
-        <div className="flex min-h-full w-max min-w-full px-4 pt-14 pb-20">
+    <div className="absolute inset-0 overflow-hidden bg-[#0b090c]">
+      {still && <img src={still} alt="" className="map-spill" />}
+      <div ref={box} className="thin-scrollbar absolute inset-0 overflow-auto overscroll-contain">
+        <div className="flex min-h-full w-max min-w-full px-4 pt-16 pb-18 min-[900px]:py-4">
           {area && (
             <div
               className="m-auto grid"
@@ -99,9 +113,8 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
                 gap: `${gap}px`,
               }}
             >
-              <div className="mb-3 flex flex-col items-center gap-1.5" style={{ gridColumn: `2 / ${cols + 2}`, gridRow: 1 }} aria-hidden>
-                <span className="h-3 w-[88%] rounded-[50%] border-t-2 border-accent/70 shadow-[0_-10px_26px_-8px] shadow-accent/50" />
-                <span className="eyebrow text-[0.62rem]">Tela</span>
+              <div className="map-screen" style={{ gridColumn: '1 / -1', gridRow: 1, height: screen }} aria-hidden>
+                {still ? <img src={still} alt="" className="map-still" /> : <span className="map-still headline">Tela</span>}
               </div>
               {layout.rows.map((r) => (
                 <Fragment key={r.line}>
@@ -110,26 +123,19 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
                 </Fragment>
               ))}
               {layout.seats.map((s) => (
-                <SeatButton key={s.id} seat={s} state={stateOf(s.id)} size={seat} gap={gap} numbers={numbers} mood={mood} onSelect={onSelect} />
+                <SeatButton key={s.id} seat={s} state={stateOf(s.id)} size={seat} gap={gap} numbers={numbers} mood={mood} onSelect={touch} />
               ))}
             </div>
           )}
         </div>
       </div>
-      <button className="glass absolute top-3 right-3 flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 text-xs transition hover:border-accent/60 aria-pressed:text-accent sm:top-5 sm:right-8"
-        aria-pressed={numbers} onClick={() => { zoomTo(level); setNumbers(!numbers) }}>
-        <Hash size={14} />Numeração
+      <button type="button" className={`${toolClass} absolute top-3 right-3 sm:right-8`} aria-pressed={numbers} onClick={() => { zoomTo(level); setNumbers(!numbers) }}>
+        <Hash size={16} />Numeração
       </button>
-      <div className="glass absolute right-3 bottom-3 flex rounded-full border border-line p-0.5 sm:right-8 sm:bottom-5" role="group" aria-label="Zoom do mapa">
-        <button className="grid size-9 place-items-center rounded-full hover:bg-fg/10 disabled:opacity-40" aria-label="Diminuir mapa" disabled={level === 0} onClick={() => zoomTo(level - 1)}>
-          <Minus size={15} />
-        </button>
-        <button className="grid size-9 place-items-center rounded-full hover:bg-fg/10 disabled:opacity-40" aria-label="Mapa inteiro" disabled={level === 0} onClick={() => zoomTo(0)}>
-          <RotateCcw size={14} />
-        </button>
-        <button className="grid size-9 place-items-center rounded-full hover:bg-fg/10 disabled:opacity-40" aria-label="Aumentar mapa" disabled={level === ZOOMS.length - 1} onClick={() => zoomTo(level + 1)}>
-          <Plus size={15} />
-        </button>
+      <div className="absolute right-3 bottom-3 flex gap-1 sm:right-8" role="group" aria-label="Zoom do mapa">
+        <button type="button" className={toolIcon} aria-label="Diminuir mapa" disabled={level === 0} onClick={() => zoomTo(level - 1)}><Minus size={18} /></button>
+        <button type="button" className={toolIcon} aria-label="Mapa inteiro" disabled={level === 0} onClick={() => zoomTo(0)}><RotateCcw size={16} /></button>
+        <button type="button" className={toolIcon} aria-label="Aumentar mapa" disabled={level === ZOOMS.length - 1} onClick={() => zoomTo(level + 1)}><Plus size={18} /></button>
       </div>
     </div>
   )
@@ -137,38 +143,29 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
 
 function RowLabel({ text, size, style }: { text: string; size: number; style: CSSProperties }) {
   return (
-    <span aria-hidden className="grid place-items-center leading-none font-semibold text-subtle tabular-nums" style={{ ...style, fontSize: Math.max(9, Math.min(13, size * 0.4)) }}>
+    <span aria-hidden className="clock grid place-items-center text-muted" style={{ ...style, fontSize: Math.max(12, Math.min(20, size * 0.56)) }}>
       {text}
     </span>
   )
 }
 
 function SeatButton({ seat, state, size, gap, numbers, mood, onSelect }: { seat: SeatInfo; state: SeatState; size: number; gap: number; numbers: boolean; mood: RoomMood; onSelect: (seat: SeatInfo) => void }) {
-  const info = SEAT_KINDS[seat.kind]
   const Icon = ICONS[seat.kind]
   const kind = seatKindLabel(seat)
   const name = [`Fila ${seat.row}, poltrona ${seat.number}`, kind, STATE_TEXT[state]].filter(Boolean).join(', ')
-  const round = `${Math.round(size * 0.3)}px`
-  const style: CSSProperties = {
+  const style = {
+    '--seat': `${size}px`,
     gridColumn: seat.col + 2,
     gridRow: seat.line + 2,
-    borderRadius: seat.pair === 'start' ? `${round} 3px 3px ${round}` : seat.pair === 'end' ? `3px ${round} ${round} 3px` : round,
     marginRight: seat.pair === 'start' ? -gap : undefined,
-    fontSize: Math.min(13, size * (seat.number.length > 2 ? 0.32 : 0.4)),
-  }
-  if (state === 'free') style.backgroundColor = seatFit(seat.kind, mood).color ?? info.color
-  if (state === 'occupied') style.backgroundColor = OCCUPIED
-  const roomy = size >= 18
+    width: seat.pair === 'start' ? size + gap : undefined,
+    fontSize: Math.min(20, size * (seat.number.length > 2 ? 0.38 : 0.5)),
+    color: state === 'mine' ? MINE : state === 'free' ? seatFit(seat.kind, mood).color ?? SEAT_KINDS[seat.kind].color : OCCUPIED,
+  } as CSSProperties
   let content = null
   if (numbers) content = seat.number
-  else if (state === 'blocked') content = roomy && <Ban size={size * 0.45} strokeWidth={2} />
-  else if (state !== 'occupied' && Icon && size >= 15) content = <Icon size={size * 0.52} strokeWidth={2.3} />
-  const look = {
-    free: 'text-white/90 shadow-[inset_0_-2px_0_rgb(0_0_0/.3)] hover:brightness-125 active:scale-90',
-    mine: 'bg-accent text-ink shadow-[0_0_0_2px_rgb(255_191_105/.3),0_4px_14px_-4px_rgb(255_170_60/.7)]',
-    occupied: 'cursor-not-allowed text-muted',
-    blocked: 'cursor-not-allowed border border-dashed border-fg/30 text-subtle line-through',
-  }[state]
+  else if (state === 'blocked') content = size >= 18 && <Ban size={size * 0.44} strokeWidth={2.4} />
+  else if (state !== 'occupied' && Icon && size >= 15) content = <Icon size={size * 0.46} strokeWidth={2.4} />
   return (
     <button
       type="button"
@@ -177,33 +174,31 @@ function SeatButton({ seat, state, size, gap, numbers, mood, onSelect }: { seat:
       aria-pressed={state === 'mine'}
       disabled={state === 'occupied' || state === 'blocked'}
       onClick={() => onSelect(seat)}
-      className={`relative grid place-items-center overflow-hidden leading-none font-semibold tabular-nums transition-[filter,transform,background-color] duration-200 ${look}`}
+      data-state={state}
+      data-pair={seat.pair}
+      data-space={seat.kind === 'cadeirante' || undefined}
+      className="seat map-seat"
       style={style}
     >
-      {content}
+      {content && <span className="clock">{content}</span>}
     </button>
   )
 }
 
-function Swatch({ kind, className = '', color }: { kind?: SeatKind; className?: string; color?: string }) {
-  const Icon = kind && ICONS[kind]
-  return (
-    <span className={`grid size-4 shrink-0 place-items-center rounded-[5px] text-white ${className}`} style={color ? { backgroundColor: color } : undefined}>
-      {Icon && <Icon size={10} strokeWidth={2.6} />}
-    </span>
-  )
+function Swatch({ kind, color, state = 'free' }: { kind?: SeatKind; color: string; state?: SeatState }) {
+  return <span aria-hidden className="seat map-seat shrink-0" data-state={state} data-space={kind === 'cadeirante' || undefined} style={{ '--seat': '18px', color } as CSSProperties} />
 }
 
 export function SeatLegend({ layout, blocked, mood = roomMood() }: { layout: Layout; blocked: boolean; mood?: RoomMood }) {
   const kinds = useMemo(() => [...new Set(layout.seats.map((s) => s.kind))].filter((k) => k !== 'comum'), [layout])
   const plain = layout.seats.some((s) => s.kind === 'comum' && !seatFit(s.kind, mood).color)
-  const item = 'flex shrink-0 items-center gap-1.5'
+  const item = 'flex shrink-0 items-center gap-2'
   return (
-    <Scroller label="Legenda" arrows={false} fade={18} className="min-w-0" contentClassName="items-center gap-x-4 py-1 text-xs text-muted max-md:justify-center">
-      {plain && <span className={item}><Swatch color={SEAT_KINDS.comum.color} />Disponível</span>}
+    <Scroller label="Legenda" arrows={false} fade={18} className="min-w-0" contentClassName="items-center gap-x-5 py-1 text-sm text-muted sm:justify-center">
+      {plain && <span className={item}><Swatch color={SEAT_KINDS.comum.color} />{SEAT_KINDS.comum.legend}</span>}
+      <span className={item}><Swatch color={MINE} />Sua</span>
       <span className={item}><Swatch color={OCCUPIED} />Ocupada</span>
-      <span className={item}><Swatch className="bg-accent" />Sua</span>
-      {blocked && <span className={item}><Swatch className="border border-dashed border-fg/25" />Bloqueada</span>}
+      {blocked && <span className={item}><Swatch color={OCCUPIED} state="blocked" />Bloqueada</span>}
       {kinds.map((k) => (
         <span key={k} className={item}><Swatch kind={k} color={seatFit(k, mood).color ?? SEAT_KINDS[k].color} />{SEAT_KINDS[k].legend}</span>
       ))}
@@ -212,46 +207,25 @@ export function SeatLegend({ layout, blocked, mood = roomMood() }: { layout: Lay
 }
 
 export function SeatNotice({ seat, onConfirm, onCancel }: { seat: SeatInfo | null; onConfirm: (seat: SeatInfo) => void; onCancel: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [shown, setShown] = useState<SeatInfo | null>(seat)
   if (seat && seat !== shown) setShown(seat)
-
-  useEffect(() => {
-    const el = dialog.current
-    if (!el) return
-    if (seat && !el.open) el.showModal()
-    if (!seat && el.open) el.close()
-  }, [seat])
-
   const info = shown && SEAT_KINDS[shown.kind]
   const Icon = shown && ICONS[shown.kind]
   const title = shown && (shown.kind === 'duplo' && shown.note ? shown.note : info?.title)
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="seat-notice-title"
-      onClose={onCancel}
-      onClick={(e) => { if (e.target === dialog.current) dialog.current?.close() }}
-      className="m-auto w-[min(92%,430px)] rounded-3xl border border-line bg-surface p-6 text-fg shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm open:animate-[dialog-in_.3s_var(--ease-apple)] sm:p-7"
-    >
+    <Dialog open={!!seat} onClose={onCancel} aria-labelledby="seat-notice-title" className="w-[min(94vw,29rem)] p-6 sm:p-8">
       {shown && info && (
         <>
-          <div className="flex items-center gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-lg" style={{ backgroundColor: info.color }}>
-              {Icon && <Icon size={24} strokeWidth={2.2} />}
-            </span>
-            <div className="min-w-0">
-              <h2 id="seat-notice-title" className="text-lg leading-tight font-semibold">{title}</h2>
-              <p className="mt-1 text-sm text-muted">Fila {shown.row} · Poltrona {shown.number}</p>
-            </div>
-          </div>
-          <p className="mt-5 text-sm leading-relaxed text-muted">{info.description}</p>
-          <div className="mt-7 flex flex-wrap justify-end gap-2 max-sm:flex-col-reverse">
-            <Button variant="ghost" size="sm" onClick={() => dialog.current?.close()}>Escolher outro</Button>
-            <Button variant="accent" size="sm" onClick={() => onConfirm(shown)}>Ficar com este lugar</Button>
+          <span className="grid size-16 place-items-center rounded-card text-white" style={{ backgroundColor: info.color }}>{Icon && <Icon size={32} strokeWidth={2.2} />}</span>
+          <h2 id="seat-notice-title" className="headline mt-5 text-[2.5rem]">{title}</h2>
+          <p className="mt-2 font-semibold">Fila {shown.row}, poltrona {shown.number}</p>
+          <p className="mt-3 text-lg leading-relaxed text-muted">{info.description}</p>
+          <div className="mt-7 flex gap-2 max-sm:flex-col-reverse">
+            <Button variant="quiet" onClick={onCancel}>Escolher outro</Button>
+            <Button className="flex-1" onClick={() => onConfirm(shown)}>Ficar com este lugar</Button>
           </div>
         </>
       )}
-    </dialog>
+    </Dialog>
   )
 }

@@ -1,13 +1,14 @@
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { sessionLabel, type Session } from '../data/catalog'
+import type { Session } from '../data/catalog'
 import { scheduleOptions } from '../data/ingresso'
 import { DEMO_CINEMA, useCinemas } from '../data/program'
-import { brl, isPast } from '../lib/format'
+import { isPast } from '../lib/format'
 import { offeredFilters, sessionMatches, toggleFilter } from '../lib/sessionFilters'
 import { useCinemaStore } from '../store/cinema'
-import { DayPicker } from './FilmDetails'
+import { DayPicker } from './DayPicker'
+import { SessionGroups } from './SessionChip'
+import { Button } from './ui'
 
 const dayOf = (s: Session) => s.day ?? s.date
 
@@ -20,54 +21,38 @@ export default function WherePlaying({ filmId, date }: { filmId: string; date?: 
   const sessions = queries.map(({ data }) => (data?.sessions ?? []).filter((s) => s.filmId === filmId && !isPast(s.date, s.time)))
   const days = [...new Set(sessions.flat().map(dayOf))].sort()
   const day = picked && days.includes(picked) ? picked : days[0]
-  function toggle(key: string) {
-    setActive((prev) => toggleFilter(prev, key))
-  }
+  const offered = offeredFilters(sessions.flat().filter((s) => dayOf(s) === day))
 
   return (
-    <section className="mt-6 space-y-4" aria-label="Onde passa">
-      <h3 className="eyebrow">Onde passa</h3>
+    <section className="mt-7" aria-label="Onde passa">
       {day && <DayPicker days={days} value={day} onSelect={setPicked} />}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros de sessão">
-        {offeredFilters(sessions.flat().filter((s) => dayOf(s) === day)).map((key) => (
-          <button key={key} aria-pressed={active.includes(key)} onClick={() => toggle(key)}
-            className="rounded-full border border-line px-3 py-2 text-sm text-muted hover:border-accent/50 aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:text-accent">
-            {key}
-          </button>
-        ))}
-        {!!active.length && <button className="px-2 text-sm text-accent hover:underline" onClick={() => setActive([])}>Limpar filtros</button>}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
+      {!!offered.length && (
+        <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Filtros de sessão">
+          {offered.map((key) => (
+            <button key={key} type="button" className="chip" aria-pressed={active.includes(key)} onClick={() => setActive((prev) => toggleFilter(prev, key))}>{key}</button>
+          ))}
+          {!!active.length && <Button variant="link" size="sm" className="px-2" onClick={() => setActive([])}>Limpar filtros</Button>}
+        </div>
+      )}
+      <div className="mt-3" aria-live="polite">
         {cinemas.map((cinema, i) => {
           const query = queries[i]
           const times = sessions[i].filter((s) => dayOf(s) === day && sessionMatches(s, active))
           return (
-            <section key={cinema.id} aria-label={cinema.name} className="rounded-2xl border border-line bg-ink/50 p-3">
-              <h4 className="font-semibold lg:min-h-12">{cinema.name}</h4>
-              <p className="mb-3 text-xs text-subtle">{cinema.city}</p>
-              {query.isPending ? <p className="text-sm text-muted">Consultando…</p> : query.isError && !query.data ? (
-                <p className="text-sm text-muted">
+            <section key={cinema.id} aria-label={cinema.name} className="grid gap-x-8 gap-y-4 border-b border-line py-6 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
+              <div>
+                <h3 className="headline text-[1.9rem]">{cinema.name}</h3>
+                <p className="mt-1.5 text-muted">{cinema.city}</p>
+              </div>
+              {query.isPending ? <p className="text-muted">Consultando…</p> : query.isError && !query.data ? (
+                <p className="text-muted">
                   Programação indisponível
-                  {query.errorUpdatedAt ? ` · tentativa às ${new Date(query.errorUpdatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}.{' '}
-                  <button className="text-accent hover:underline" onClick={() => query.refetch()}>Tentar de novo</button>
+                  {query.errorUpdatedAt ? `, tentativa às ${new Date(query.errorUpdatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}.{' '}
+                  <button type="button" className="font-semibold text-accent underline decoration-2 underline-offset-4 hover:text-fg" onClick={() => query.refetch()}>Tentar de novo</button>
                 </p>
-              ) : !times.length ? <p className="text-sm text-muted">{active.length ? 'Sem sessões com esses filtros.' : 'Sem sessões nesse dia.'}</p> : (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-                  {times.map((s) => s.soldOut ? (
-                    <div key={s.id} title={s.blockMessage || 'Sessão lotada'} className="rounded-xl border border-line p-2 opacity-60">
-                      <span className="font-semibold text-muted line-through tabular-nums">{s.time}</span>
-                      <span className="block text-xs text-muted">Lotada</span>
-                    </div>
-                  ) : (
-                    <Link key={s.id} to={`/compra/${s.id}/assentos`} viewTransition onClick={() => setCinema(cinema.id)}
-                      title={s.midnightMessage}
-                      className="rounded-xl border border-line bg-elevated p-2 transition hover:border-accent/60 hover:bg-accent/10">
-                      <span className="font-semibold text-accent tabular-nums">{s.time}</span>
-                      <span className="block text-xs text-muted">{sessionLabel(s)}{s.midnightMessage ? ' · madrugada' : ''}{s.price ? ` · ${brl(s.price)}` : ''}</span>
-                    </Link>
-                  ))}
-                </div>
-              )}
+              ) : times.length
+                ? <SessionGroups sessions={times} onPick={() => setCinema(cinema.id)} />
+                : <p className="text-muted">{active.length ? 'Sem sessões com esses filtros.' : 'Sem sessões nesse dia.'}</p>}
             </section>
           )
         })}

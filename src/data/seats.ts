@@ -10,8 +10,8 @@ export interface SeatKindInfo {
 
 export const SEAT_KINDS: Record<SeatKind, SeatKindInfo> = {
   comum: { label: '', legend: 'Livre', color: '#dc2a13' },
-  casal: { label: 'Namoradeira', legend: 'Namoradeira · 1 ingresso por pessoa', color: '#cf3f86' },
-  vip: { label: 'Poltrona VIP', legend: 'VIP', color: '#a9741a' },
+  casal: { label: 'Namoradeira', legend: 'Namoradeira · 1 ingresso por pessoa', color: '#c73a80' },
+  vip: { label: 'Poltrona VIP', legend: 'VIP', color: '#99660f' },
   movimento: { label: 'Simulador de movimento', legend: 'Simulador de movimento', color: '#7a52e6' },
   duplo: {
     label: 'Assento duplo',
@@ -30,21 +30,21 @@ export const SEAT_KINDS: Record<SeatKind, SeatKindInfo> = {
   acompanhante: {
     label: 'Acompanhante de cadeirante',
     legend: 'Acompanhante',
-    color: '#3a86d4',
+    color: '#2e76c0',
     title: 'Assento para acompanhante',
     description: 'Este assento é preferencial para quem acompanha uma pessoa em cadeira de rodas.',
   },
   obeso: {
     label: 'Assento para pessoa obesa',
     legend: 'Pessoa obesa',
-    color: '#1b877c',
+    color: '#177e73',
     title: 'Assento para pessoa obesa',
     description: 'Este assento é mais largo e preferencial para pessoas obesas.',
   },
   mobilidade: {
     label: 'Mobilidade reduzida',
     legend: 'Mobilidade reduzida',
-    color: '#1b877c',
+    color: '#177e73',
     title: 'Assento para mobilidade reduzida',
     description: 'Este assento é preferencial para pessoas com mobilidade reduzida.',
   },

@@ -3,7 +3,9 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { Navigate, Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, isRouteErrorResponse, useMatches, useParams, useRouteError } from 'react-router'
 import { AuthDialog } from './components/Account'
 import { PageLoader } from './components/Checkout'
+import { EmptyRoom } from './components/EmptyRoom'
 import { RootLayout } from './components/Layout'
+import { buttonClass } from './components/buttonClass'
 import { Button, ButtonLink } from './components/ui'
 import { pageTitle } from './data/site'
 import { queryClient } from './data/tmdb'
@@ -21,14 +23,12 @@ const TicketPage = lazy(() => import('./pages/TicketPage'))
 
 function NotFound() {
   return (
-    <section className="grid min-h-[78dvh] place-items-center bg-cover bg-center px-5 py-28 text-center" style={{ backgroundImage: `url("${BASE_URL}sala.webp")` }}>
+    <>
       <title>{pageTitle('Página não encontrada')}</title>
-      <div className="enter">
-        <p className="eyebrow">Erro 404</p>
-        <h1 className="headline mt-4 text-4xl sm:text-6xl">Essa sala está vazia.</h1>
-        <ButtonLink to="/" className="mt-8" variant="accent">Voltar ao início</ButtonLink>
-      </div>
-    </section>
+      <EmptyRoom title="Essa sala está vazia.">
+        <ButtonLink to="/">Ver os filmes em cartaz</ButtonLink>
+      </EmptyRoom>
+    </>
   )
 }
 
@@ -43,20 +43,16 @@ function RouteError() {
   const offline = error instanceof TypeError || /dynamically imported module|Failed to fetch|Importing a module/i.test(String(error))
   if (import.meta.env.DEV) console.error(error)
   return (
-    <div className="lamp flex min-h-dvh flex-col items-center justify-center gap-6 bg-ink px-6 text-center">
+    <>
       <title>{pageTitle(offline ? 'Sem conexão' : 'Erro')}</title>
-      <p className="eyebrow">{offline ? 'Sem conexão' : 'Algo deu errado'}</p>
-      <h1 className="headline max-w-xl text-4xl sm:text-5xl">
-        {offline ? 'Não conseguimos falar com o servidor.' : 'Essa tela não carregou.'}
-      </h1>
-      <p className="max-w-md text-muted">Confira sua conexão e tente novamente em alguns segundos.</p>
-      <div className="flex flex-wrap justify-center gap-3">
-        <Button onClick={() => location.reload()} variant="accent">Tentar de novo</Button>
-        <a href={BASE_URL} className="flex h-11 items-center rounded-full border border-white/15 px-6 text-fg transition hover:border-white/40">
-          Voltar ao início
-        </a>
-      </div>
-    </div>
+      <EmptyRoom
+        title={offline ? 'O filme parou no meio.' : 'Essa tela não carregou.'}
+        text={offline ? 'Não conseguimos falar com o servidor. Confira sua conexão e tente de novo.' : 'Tente de novo em alguns segundos.'}
+      >
+        <Button onClick={() => location.reload()}>Tentar de novo</Button>
+        <a href={BASE_URL} className={`${buttonClass({ variant: 'film' })} hover:bg-carbon! hover:text-white!`}>Voltar ao início</a>
+      </EmptyRoom>
+    </>
   )
 }
 
@@ -79,7 +75,7 @@ const router = createBrowserRouter(
           element: <RootLayout />,
           children: [
             { path: '/', element: <Home />, handle: { title: 'Início' } },
-            { path: '/filme/:id', element: page(<FilmPage />), handle: { title: 'Filme' } },
+            { path: '/filme/:id', element: page(<FilmPage />) },
             { path: '/meus-ingressos', element: page(<MyTickets />), handle: { title: 'Meus ingressos' } },
             { path: '/ingresso/:code', element: page(<TicketPage />), handle: { title: 'Ingresso' } },
             { path: '/privacidade', element: page(<LegalPage />), handle: { title: 'Privacidade' } },

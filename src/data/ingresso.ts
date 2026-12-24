@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import type { Catalogo, CinemaAoVivo, Estado, FilmeIngresso, MapaAssentos, Programacao, SessaoDetalhe } from '../../api/ingresso.ts'
 import { BASE_URL, HAS_API } from '../lib/base'
+import { tidyTitle } from '../lib/format'
 import { paletteFor, type Film, type Rating, type Session } from './catalog'
 import { queryClient } from './tmdb'
 
@@ -23,6 +24,7 @@ async function get<T>(path: string): Promise<T> {
 
 export const toFilm = (f: FilmeIngresso): Film => ({
   ...f,
+  title: tidyTitle(f.title),
   overview: f.overview ?? 'Sinopse ainda não disponível.',
   rating: f.rating as Rating | undefined,
   palette: paletteFor(f.id),

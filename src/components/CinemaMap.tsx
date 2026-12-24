@@ -4,7 +4,7 @@ import { chooseZoom, cityPoints, inBrazil, worldPoint } from '../lib/geo'
 
 const TILE = 256
 
-export function CinemaMap({ cinemas, activeId, onSelect }: { cinemas: Cinema[]; activeId: string; onSelect: (id: string) => void }) {
+export function CinemaMap({ cinemas, activeId, onSelect, className = '' }: { cinemas: Cinema[]; activeId: string; onSelect: (id: string) => void; className?: string }) {
   const spots = cityPoints(cinemas.filter((cinema): cinema is Cinema & { lat: number; lng: number } => cinema.lat != null && cinema.lng != null && inBrazil(cinema.lat, cinema.lng)))
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 224 })
@@ -40,27 +40,30 @@ export function CinemaMap({ cinemas, activeId, onSelect }: { cinemas: Cinema[]; 
   }
 
   return (
-    <div ref={box} hidden={!spots.length} className="relative mt-4 h-56 overflow-hidden rounded-3xl border border-line bg-[#0b0d12]">
-      <div className="absolute inset-0" aria-hidden>
+    <div ref={box} className={`relative overflow-hidden bg-raised ${className}`}>
+      <div className="absolute inset-0 grayscale contrast-[1.08]" aria-hidden>
         {tiles.map((tile) => (
-          <img key={tile.key} alt="" src={tile.src} width={TILE} height={TILE} className="absolute max-w-none [filter:invert(1)_hue-rotate(180deg)_brightness(.8)_contrast(.9)]" style={{ left: tile.left, top: tile.top }} />
+          <img key={tile.key} alt="" src={tile.src} width={TILE} height={TILE} className="absolute max-w-none" style={{ left: tile.left, top: tile.top }} />
         ))}
       </div>
-      {projected.map(({ cinema, x, y }) => (
-        <button
+      {ready ? projected.map(({ cinema, x, y }) => {
+        const left = x - originX
+        const align = left > size.width - 96 ? 'right-0' : left < 96 ? 'left-0' : ''
+        return <button
           key={cinema.id}
           type="button"
           aria-pressed={cinema.id === activeId}
           aria-label={`Ver ${cinema.name} no mapa`}
+          title={cinema.name}
           onClick={() => onSelect(cinema.id)}
-          className="absolute z-10 flex -translate-x-1/2 -translate-y-full flex-col items-center"
-          style={{ left: x - originX, top: y - originY }}
+          className="group absolute z-10 grid size-9 -translate-1/2 place-items-center aria-pressed:z-20"
+          style={{ left, top: y - originY }}
         >
-          {cinema.id === activeId && <span className="mb-1 max-w-36 truncate rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-ink">{cinema.place}</span>}
-          <span className={`size-3 rounded-full border-2 border-white shadow ${cinema.id === activeId ? 'bg-accent' : 'bg-white/80'}`} />
+          <span className="size-5 rounded-full border-[3px] border-white bg-carbon shadow-[0_2px_6px_rgb(0_0_0/.4)] transition-transform group-hover:scale-125 group-aria-pressed:size-7 group-aria-pressed:bg-seat" />
+          <span className={`${align} pointer-events-none absolute bottom-full mb-1 w-max max-w-44 truncate rounded-[5px] bg-carbon px-2 py-1 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-pressed:opacity-100`}>{cinema.place}</span>
         </button>
-      ))}
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute right-2 bottom-2 z-10 rounded-full bg-black/70 px-2 py-1 text-[10px] text-white/80 hover:text-white">
+      }) : <p className="absolute inset-0 grid place-items-center px-6 text-center text-muted">Sem localização para mostrar no mapa.</p>}
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute right-2 bottom-2 z-10 rounded-[5px] bg-white/90 px-2 py-1 text-xs text-carbon hover:underline">
         © OpenStreetMap
       </a>
     </div>

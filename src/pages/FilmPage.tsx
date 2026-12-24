@@ -1,86 +1,67 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { Play } from 'lucide-react'
-import { FilmMeta } from '../components/FilmDetails'
+import { useParams } from 'react-router'
 import { PageLoader } from '../components/Checkout'
+import { DayPicker } from '../components/DayPicker'
+import { EmptyRoom } from '../components/EmptyRoom'
+import { FilmCredits } from '../components/FilmMeta'
 import { Poster } from '../components/Poster'
-import { Button, ButtonLink } from '../components/ui'
+import { Projection } from '../components/Projection'
+import { SessionGroups } from '../components/SessionChip'
+import { ButtonLink, Section } from '../components/ui'
 import WherePlaying from '../components/WherePlaying'
-import { sessionLabel, type Film } from '../data/catalog'
+import type { Film } from '../data/catalog'
 import { useFilmSessions, useResolvedFilm } from '../data/program'
-import { brl, isPast } from '../lib/format'
+import { pageTitle } from '../data/site'
+import { isPast } from '../lib/format'
 
 export default function FilmPage() {
   const { id } = useParams()
-  const { film, loading, cinema } = useResolvedFilm(id)
-  const [watching, setWatching] = useState(false)
-  if (loading || !id) return <PageLoader label="Abrindo o filme…" />
+  const { film, loading, program } = useResolvedFilm(id)
+  if (loading || !id) return <><title>{pageTitle('Filme')}</title><PageLoader label="Abrindo o filme…" /></>
   if (!film) {
     return (
-      <section className="mx-auto grid min-h-[70dvh] max-w-lg place-items-center px-5 pt-24 text-center">
-        <div>
-          <p className="eyebrow">Filme</p>
-          <h1 className="headline mt-3 text-4xl">Não encontramos esse filme nesta cidade.</h1>
-          <ButtonLink to="/" variant="accent" className="mt-8">Voltar à programação</ButtonLink>
-        </div>
-      </section>
+      <>
+        <title>{pageTitle('Filme')}</title>
+        <EmptyRoom title="Esse filme não passa nesta cidade.">
+          <ButtonLink to="/">Ver o que está em cartaz</ButtonLink>
+        </EmptyRoom>
+      </>
     )
   }
 
   return (
-    <article className="mx-auto max-w-[1100px] px-5 pt-24 pb-20 sm:px-8">
-      <Link to="/#em-cartaz" className="text-sm text-accent hover:underline">← Programação</Link>
-      <div className="mt-6 grid items-start gap-8 md:grid-cols-[220px_1fr]">
-        <Poster film={film} className="mx-auto w-52 shadow-2xl md:w-full" />
-        <div>
-          <h1 className="headline text-4xl sm:text-5xl">{film.title}</h1>
-          {film.originalTitle && <p className="mt-2 text-subtle">{film.originalTitle}</p>}
-          <FilmMeta film={film} />
-          {(film.country || film.distributor || film.presale || film.reexhibition) && (
-            <p className="mt-3 text-sm text-subtle">{[film.presale && 'Pré-venda', film.reexhibition && 'Reexibição', film.country, film.distributor].filter(Boolean).join(' · ')}</p>
-          )}
-          {film.tagline && <p className="serif-accent mt-5 text-lg text-accent-soft">{film.tagline}</p>}
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">{film.overview}</p>
-          {film.ratingNote && <p className="mt-2 text-sm text-muted">{film.ratingNote}</p>}
-          {film.director && <p className="mt-3 text-sm"><span className="mr-2 text-subtle">Direção</span>{film.director}</p>}
-          {!!film.cast.length && <p className="mt-1 text-sm"><span className="mr-2 text-subtle">Elenco</span>{film.cast.join(', ')}</p>}
-          {film.trailer && (
-            <Button variant="ghost" size="sm" className="mt-5" onClick={() => setWatching((value) => !value)}>
-              <Play size={14} />{watching ? 'Fechar trailer' : 'Assistir ao trailer'}
-            </Button>
-          )}
-        </div>
+    <article>
+      <title>{pageTitle(film.title)}</title>
+      <Projection key={film.id} program={program} film={film} />
+      <div data-light="on">
+        <Section className="pt-16 pb-20 sm:pt-24 sm:pb-28">
+          <div className="grid gap-x-14 gap-y-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+            <Poster film={film} bare sizes="304px" className="max-md:hidden" />
+            <div className="min-w-0">
+              {film.tagline && <p className="headline mb-6 max-w-[16em] text-[clamp(2.2rem,4.4vw,4rem)]">{film.tagline}</p>}
+              <p className="max-w-[44rem] text-xl leading-relaxed">{film.overview}</p>
+              <FilmCredits film={film} className="mt-8 max-w-[44rem]" />
+            </div>
+          </div>
+          <div id="sessoes" className="scroll-mt-24 pt-16 sm:pt-24">
+            <h2 className="headline text-[clamp(2.6rem,5.6vw,5.4rem)]">{film.id.startsWith('ig-') ? 'Onde passa' : `Sessões no ${program.cinema.name}`}</h2>
+            {film.id.startsWith('ig-') ? <WherePlaying filmId={film.id} /> : <DemoSessions film={film} />}
+          </div>
+        </Section>
       </div>
-      {watching && film.trailer && (
-        <iframe
-          src={`https://www.youtube-nocookie.com/embed/${film.trailer}?autoplay=1&rel=0`}
-          title={`Trailer de ${film.title}`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowFullScreen
-          className="mt-8 aspect-video w-full rounded-3xl bg-black"
-        />
-      )}
-      {film.id.startsWith('ig-') ? <WherePlaying filmId={film.id} /> : <DemoSessions film={film} cinemaName={cinema.name} />}
     </article>
   )
 }
 
-function DemoSessions({ film, cinemaName }: { film: Film; cinemaName: string }) {
+function DemoSessions({ film }: { film: Film }) {
   const program = useFilmSessions(film)
-  const day = program.days[0]
-  const times = day ? program.on(day).filter((session) => !isPast(session.date, session.time)) : []
+  const [picked, setPicked] = useState('')
+  const day = program.days.includes(picked) ? picked : program.days[0]
+  if (!day) return <p className="mt-6 text-lg">Sem próximas sessões deste filme por aqui.</p>
   return (
-    <section className="mt-10">
-      <h2 className="text-lg font-semibold">Sessões no {cinemaName}</h2>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {times.map((session) => (
-          <Link key={session.id} to={`/compra/${session.id}/assentos`} className="rounded-xl border border-line bg-surface p-3 hover:border-accent/60">
-            <span className="block text-lg font-semibold text-accent tabular-nums">{session.time}</span>
-            <span className="block text-xs text-muted">{sessionLabel(session)}{session.price ? ` · ${brl(session.price)}` : ''}</span>
-          </Link>
-        ))}
-        {!times.length && <p className="text-sm text-muted">Sem próximas sessões deste filme por aqui.</p>}
-      </div>
-    </section>
+    <>
+      <DayPicker days={program.days} value={day} onSelect={setPicked} className="mt-8" />
+      <div className="mt-6"><SessionGroups sessions={program.on(day).filter((s) => !isPast(s.date, s.time))} film={film.title} /></div>
+    </>
   )
 }

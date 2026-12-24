@@ -1,22 +1,24 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, Film as FilmIcon, Ticket } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router'
-import { sessionLabel, ticketPrices, type Film, type Session } from '../data/catalog'
+import { stillOf, ticketPrices, type Film, type Session } from '../data/catalog'
 import { cinemaById } from '../data/program'
 import { STEPS, checkoutSteps, type StepSlug } from '../lib/checkoutSteps'
-import { AccountButton } from './Account'
-import { brl, formatDateShort } from '../lib/format'
+import { brl } from '../lib/format'
 import { lineItems, totalOf, useBooking } from '../store/booking'
-import { Poster } from './Poster'
-import { Logo } from './ui'
+import { AccountButton } from './Account'
+import { Logo, SeatMark } from './Brand'
+import { PaperDetails } from './Paper'
+
+const UNLIT = '[--mark-cushion:var(--color-raised)] [--mark-frame:var(--color-raised)]'
 
 export function PageLoader({ label = 'Carregando…' }: { label?: string }) {
   return (
-    <div role="status" className="lamp fixed inset-0 grid place-items-center bg-ink">
-      <div className="flex flex-col items-center gap-4 text-sm text-muted">
-        <FilmIcon className="animate-pulse text-accent" size={32} />
-        {label}
-      </div>
+    <div role="status" data-light="off" className="page-loader fixed inset-0 grid place-items-center">
+      <span className="sr-only">{label}</span>
+      <span className="flex gap-2" aria-hidden>
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => <SeatMark key={i} up className="size-8 sm:size-10" />)}
+      </span>
     </div>
   )
 }
@@ -24,81 +26,76 @@ export function PageLoader({ label = 'Carregando…' }: { label?: string }) {
 export function CheckoutHeader({ step, sessionId, steps = STEPS }: { step: StepSlug; sessionId: string; steps?: readonly { slug: StepSlug; label: string }[] }) {
   const index = steps.findIndex((s) => s.slug === step)
   return (
-    <header className="glass sticky top-0 z-40 border-b border-line" style={{ viewTransitionName: 'checkout-header' }}>
-      <div className="mx-auto flex h-14 max-w-[1344px] items-center justify-between px-3 sm:h-[70px] sm:px-8">
-        <Link viewTransition to="/" className="flex" aria-label="Cinez, início"><Logo className="text-xl sm:text-[1.65rem]" /></Link>
-        <ol className="flex items-center gap-1.5 text-xs font-medium sm:gap-3 sm:text-sm" aria-label="Etapas da compra">
+    <header data-light="off" className="sticky top-0 z-40" style={{ viewTransitionName: 'checkout-header' }}>
+      <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 sm:h-19 sm:px-8">
+        <Link viewTransition to="/" aria-label="Cinez, início" className="justify-self-start">
+          <Logo className="text-[1.75rem] sm:text-[2.05rem] [&>svg:last-child]:max-sm:hidden" />
+        </Link>
+        <ol className="flex items-center gap-3 sm:gap-7" aria-label="Etapas da compra">
           {steps.map((s, i) => {
-            const done = i < index
-            const active = i === index
             const label = (
               <>
-                <span className={`grid size-5 place-items-center rounded-full text-xs sm:size-6 ${active ? 'bg-accent font-bold text-ink' : done ? 'bg-accent/15 text-accent' : 'border border-line'}`}>
-                  {done ? <Check size={13} /> : i + 1}
-                </span>
-                <span className={active ? '' : 'max-md:sr-only'}>{s.label}</span>
+                <SeatMark up className={`size-5 ${i > index ? UNLIT : ''}`} />
+                <span className={`headline text-[1.6rem] ${i === index ? '' : 'max-md:sr-only'}`}>{s.label}</span>
               </>
             )
             return (
-              <li key={s.slug} className="flex items-center gap-1 sm:gap-3">
-                {done ? (
-                  <Link viewTransition to={`/compra/${sessionId}/${s.slug}`} className="flex items-center gap-2 text-muted hover:text-accent">{label}</Link>
+              <li key={s.slug}>
+                {i < index ? (
+                  <Link viewTransition to={`/compra/${sessionId}/${s.slug}`} className="flex min-h-11 items-center gap-2 text-muted decoration-2 underline-offset-6 hover:text-fg hover:underline">{label}</Link>
                 ) : (
-                  <span aria-current={active ? 'step' : undefined} className={`flex items-center gap-1 sm:gap-2 ${active ? 'text-accent' : 'text-subtle'}`}>{label}</span>
+                  <span aria-current={i === index ? 'step' : undefined} className={`flex min-h-11 items-center gap-2 ${i === index ? 'text-fg' : 'text-subtle'}`}>{label}</span>
                 )}
-                {i < steps.length - 1 && <span className="h-px w-2 bg-line sm:w-7" />}
               </li>
             )
           })}
         </ol>
-        <AccountButton compact />
+        <div className="justify-self-end"><AccountButton compact /></div>
       </div>
     </header>
   )
 }
 
-function Summary({ film, session, children }: { film: Film; session: Session; children: ReactNode }) {
+function Summary({ film, session, actionClass, children }: { film: Film; session: Session; actionClass: string; children: ReactNode }) {
   const state = useBooking()
   const items = lineItems(state, ticketPrices(session))
   const cinema = cinemaById(session.cinemaId)
+  const still = stillOf(film)
   return (
-    <aside id="resumo" className="panel enter-1 h-fit scroll-mt-24 p-5 sm:p-7 lg:sticky lg:top-28" style={{ viewTransitionName: 'order-summary' }}>
-      <h2 className="eyebrow flex items-center gap-2"><Ticket size={17} />Resumo da sessão</h2>
-      <div className="mt-6 flex items-start gap-4">
-        <Poster film={film} bare sizes="80px" className="w-20 shrink-0 rounded-lg shadow-lg" />
-        <div className="min-w-0">
-          <h3 className="text-lg leading-tight font-semibold tracking-tight">{film.title}</h3>
-          {cinema && <p className="mt-2 text-sm font-medium text-fg/85">{cinema.name}</p>}
-          <p className={`${cinema ? '' : 'mt-2 '}text-sm text-muted`}>{formatDateShort(session.date)} · {session.time}</p>
-          <p className="text-sm text-muted">{sessionLabel(session)}</p>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {state.seats.map((s) => <span key={s} className="rounded-md bg-accent/10 px-2 py-1 text-xs font-semibold text-accent">{s}</span>)}
-          </div>
+    <aside id="resumo" aria-label="Resumo da compra" data-light="on" className="paper h-fit scroll-mt-24 bg-transparent! lg:sticky lg:top-26" style={{ viewTransitionName: 'order-ticket' }}>
+      <div className="paper-sheet tear-bottom">
+        {still && <img src={still} alt="" className="h-32 w-full object-cover object-[50%_18%]" />}
+        <div className="px-6 pt-5 pb-6">
+          <h2 className="headline text-[2.3rem] uppercase wrap-break-word">{film.title}</h2>
+          <p className="mt-1.5 text-muted">{[cinema?.name, session.format].filter(Boolean).join(', ')}</p>
+          <PaperDetails date={session.date} time={session.time} room={session.room} seats={state.seats} className="mt-5" />
         </div>
       </div>
-      <ul className="mt-6 space-y-3 border-t border-dashed border-fg/15 pt-5 text-sm text-muted">
-        {items.map((i) => (
-          <li key={i.label} className="flex justify-between gap-3">
-            <span>{i.qty} × {i.label}</span>
-            <span className="tabular-nums">{brl(i.qty * i.unit)}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-5 flex items-baseline justify-between border-t border-line pt-5">
-        <span className="font-medium">Total</span>
-        <span aria-live="polite" className="text-2xl font-semibold tracking-tight text-accent-soft tabular-nums">{brl(totalOf(items))}</span>
+      <div className="paper-sheet tear-top px-6 pt-6 pb-6">
+        <ul className="space-y-2.5">
+          {items.map((i) => (
+            <li key={i.label} className="flex justify-between gap-3">
+              <span>{i.qty} × {i.label}</span>
+              <span className="tabular-nums">{brl(i.qty * i.unit)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 flex items-end justify-between border-t-2 border-fg pt-3.5">
+          <span className="pb-0.5 font-semibold">Total</span>
+          <span aria-live="polite" className="clock text-[2.7rem]">{brl(totalOf(items))}</span>
+        </p>
+        <div className={`mt-5 ${actionClass}`}>{children}</div>
+        {session.buyUrl && (
+          <a href={session.buyUrl} target="_blank" rel="noreferrer" className="mt-4 flex items-center justify-center gap-1 text-sm underline decoration-2 underline-offset-4 hover:text-accent">
+            Comprar de verdade no Ingresso.com <ArrowUpRight size={15} />
+          </a>
+        )}
       </div>
-      <div className="mt-6">{children}</div>
-      {session.buyUrl && (
-        <a href={session.buyUrl} target="_blank" rel="noreferrer" className="mt-4 flex items-center justify-center gap-1 text-xs text-muted transition hover:text-accent">
-          Comprar de verdade no Ingresso.com <ArrowUpRight size={13} />
-        </a>
-      )}
     </aside>
   )
 }
 
-export function CheckoutShell({ step, film, session, title, subtitle, children, action }: {
+export function CheckoutShell({ step, film, session, title, subtitle, children, action, bar }: {
   step: Exclude<StepSlug, 'assentos'>
   film: Film
   session: Session
@@ -106,25 +103,27 @@ export function CheckoutShell({ step, film, session, title, subtitle, children, 
   subtitle: string
   children: ReactNode
   action: ReactNode
+  bar?: ReactNode
 }) {
   const steps = checkoutSteps(session)
   const index = steps.findIndex((item) => item.slug === step)
   const previous = steps[Math.max(0, index - 1)]
   return (
-    <div className="lamp min-h-dvh">
+    <div data-light="on" className="min-h-dvh">
       <CheckoutHeader step={step} sessionId={session.id} steps={steps} />
-      <main className="mx-auto max-w-[1160px] px-5 pt-7 pb-16 sm:px-8 md:pt-10">
-        <Link viewTransition to={`/compra/${session.id}/${previous.slug}`} className="inline-flex items-center gap-2 text-sm text-muted hover:text-accent">
-          <ArrowLeft size={15} />{previous.label}
-        </Link>
-        <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_358px] lg:gap-14 xl:gap-20">
+      <main className="mx-auto max-w-[1280px] px-5 pt-7 pb-20 sm:px-8 sm:pt-10">
+        <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_23.5rem] xl:gap-x-24">
           <div className="min-w-0">
-            <h1 className="headline enter text-4xl sm:text-5xl">{title}</h1>
-            <p className="enter-1 mt-3 max-w-lg text-muted">{subtitle}</p>
-            <div className="enter-2 mt-8">{children}</div>
+            <Link viewTransition to={`/compra/${session.id}/${previous.slug}`} className="inline-flex min-h-8 items-center gap-1.5 font-semibold underline decoration-2 underline-offset-4 hover:text-accent">
+              <ArrowLeft size={17} />{previous.label}
+            </Link>
+            <h1 className="headline mt-4 text-[clamp(3.4rem,8vw,7rem)]">{title}</h1>
+            <p className="mt-3 max-w-[38rem] text-lg text-pretty text-muted">{subtitle}</p>
+            <div className="mt-9">{children}</div>
           </div>
-          <Summary film={film} session={session}>{action}</Summary>
+          <Summary film={film} session={session} actionClass={bar ? 'max-lg:hidden' : ''}>{action}</Summary>
         </div>
+        {bar && <div className="paper sticky bottom-3 z-20 mt-6 flex lg:hidden">{bar}</div>}
       </main>
     </div>
   )

@@ -1,15 +1,18 @@
 import { useState } from 'react'
-import { CalendarPlus, Bell, Share2 } from 'lucide-react'
-import { Link } from 'react-router'
+import { Bell, CalendarPlus, Share2, Ticket as TicketIcon } from 'lucide-react'
+import { useLocation } from 'react-router'
 import { calendar, pinTicket, shareText } from '../lib/ticket'
 import type { SavedTicket } from '../store/account'
-import { Button } from './ui'
+import { buttonClass } from './buttonClass'
+import { Button, ButtonLink } from './ui'
 
 export function TicketActions({ ticket }: { ticket: SavedTicket }) {
   const [feedback, setFeedback] = useState('')
   const [manual, setManual] = useState(false)
+  const { pathname } = useLocation()
   const text = shareText(ticket)
   const ics = calendar(ticket)
+  const card = `/ingresso/${ticket.code}`
   const pin = async () => {
     setFeedback('')
     const result = await pinTicket(ticket)
@@ -32,16 +35,17 @@ export function TicketActions({ ticket }: { ticket: SavedTicket }) {
   }
 
   return (
-    <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2 text-sm">
-      {ics && <a className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line px-4 font-semibold hover:border-accent/60"
-        download={`cinez-${ticket.code}.ics`} href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`}>
-        <CalendarPlus size={16} />Adicionar ao calendário
-      </a>}
-      <Button variant="ghost" size="sm" onClick={share}><Share2 size={15} />Compartilhar</Button>
-      <Button variant="ghost" size="sm" onClick={pin}><Bell size={15} />Tela de bloqueio</Button>
-      <Link to={`/ingresso/${ticket.code}`} className="inline-flex min-h-9 items-center rounded-full border border-line px-4 font-semibold hover:border-accent/60">Abrir cartão</Link>
-      {feedback && <p role="status" className="w-full text-center text-accent">{feedback}</p>}
-      {manual && <textarea className="w-full rounded-xl bg-elevated p-3" readOnly rows={4} aria-label="Copiar dados da sessão" value={text} onFocus={(e) => e.target.select()} />}
+    <div className="mt-4 grid w-full grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+      {ics && (
+        <a aria-label="Adicionar ao calendário" className={buttonClass({ variant: 'quiet', size: 'sm' })} download={`cinez-${ticket.code}.ics`} href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`}>
+          <CalendarPlus size={17} /><span className="sm:hidden">Calendário</span><span className="max-sm:hidden">Adicionar ao calendário</span>
+        </a>
+      )}
+      <Button variant="quiet" size="sm" onClick={share}><Share2 size={16} />Compartilhar</Button>
+      <Button variant="quiet" size="sm" onClick={pin}><Bell size={16} />Tela de bloqueio</Button>
+      {pathname !== card && <ButtonLink to={card} variant="quiet" size="sm"><TicketIcon size={17} />Abrir ingresso</ButtonLink>}
+      {feedback && <p role="status" className="col-span-full w-full pt-1 font-medium">{feedback}</p>}
+      {manual && <textarea className="field col-span-full mt-1 h-auto py-3" readOnly rows={4} aria-label="Copiar dados da sessão" value={text} onFocus={(e) => e.target.select()} />}
     </div>
   )
 }

@@ -21,6 +21,7 @@ export interface Film {
   backdrop?: string
   backdropHd?: string
   screen?: string
+  focus?: string
   logo?: string
   trailer?: string
   originalTitle?: string
@@ -58,6 +59,8 @@ export interface Session {
   bomboniere?: boolean
 }
 
+export const stillOf = (film: Film) => film.screen ?? film.backdropHd ?? film.backdrop
+
 export const roomLabel = (room: number | string) => (typeof room === 'number' ? `Sala ${room}` : room)
 
 export const sessionLabel = (s: Session) => [roomLabel(s.room), s.format, ...(s.tags ?? [])].join(' · ')
@@ -89,6 +92,7 @@ export const LOCAL_FILMS: Film[] = [
     id: 'horizonte-de-vidro',
     poster: `${BASE_URL}cartazes/horizonte-de-vidro.webp`,
     screen: `${BASE_URL}cenas/horizonte-de-vidro.webp`,
+    focus: '10% 50%',
     title: 'Horizonte de Vidro',
     tagline: 'Do outro lado do céu, alguém está olhando de volta.',
     genres: ['Ficção científica'],
@@ -107,6 +111,7 @@ export const LOCAL_FILMS: Film[] = [
     id: 'a-ultima-estacao',
     poster: `${BASE_URL}cartazes/a-ultima-estacao.webp`,
     screen: `${BASE_URL}cenas/a-ultima-estacao.webp`,
+    focus: '92% 50%',
     title: 'A Última Estação',
     tagline: 'Toda viagem termina em algum lugar.',
     genres: ['Drama'],
@@ -125,6 +130,7 @@ export const LOCAL_FILMS: Film[] = [
     id: 'mare-baixa',
     poster: `${BASE_URL}cartazes/mare-baixa.webp`,
     screen: `${BASE_URL}cenas/mare-baixa.webp`,
+    focus: '88% 50%',
     title: 'Maré Baixa',
     tagline: 'O mar devolve tudo. Inclusive segredos.',
     genres: ['Suspense'],
@@ -143,6 +149,7 @@ export const LOCAL_FILMS: Film[] = [
     id: 'orbita',
     poster: `${BASE_URL}cartazes/orbita.webp`,
     screen: `${BASE_URL}cenas/orbita.webp`,
+    focus: '22% 50%',
     title: 'Órbita',
     tagline: 'Pequena demais para o universo. Grande demais para desistir.',
     genres: ['Animação'],
@@ -161,6 +168,7 @@ export const LOCAL_FILMS: Film[] = [
     id: 'noite-sem-fim',
     poster: `${BASE_URL}cartazes/noite-sem-fim.webp`,
     screen: `${BASE_URL}cenas/noite-sem-fim.webp`,
+    focus: '56% 50%',
     title: 'Noite Sem Fim',
     tagline: 'O sol não vai nascer amanhã.',
     genres: ['Terror'],
@@ -179,6 +187,7 @@ export const LOCAL_FILMS: Film[] = [
     id: 'os-relojoeiros',
     poster: `${BASE_URL}cartazes/os-relojoeiros.webp`,
     screen: `${BASE_URL}cenas/os-relojoeiros.webp`,
+    focus: '62% 50%',
     title: 'Os Relojoeiros',
     tagline: 'Eles consertam o tempo. Alguém quer quebrá-lo.',
     genres: ['Aventura'],

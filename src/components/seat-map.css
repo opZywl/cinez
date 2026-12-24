@@ -1,0 +1,96 @@
+.map-screen {
+  position: relative;
+  margin-bottom: 1.6rem;
+}
+.map-still {
+  position: absolute;
+  inset: 0 3%;
+  width: 94%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  clip-path: polygon(2.5% 0, 97.5% 0, 100% 100%, 0 100%);
+}
+span.map-still {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#fffdf4, #d9d3c1);
+  color: #141115;
+  font-size: 1.5rem;
+}
+.map-spill {
+  position: absolute;
+  inset: 6% 4% auto;
+  width: 92%;
+  height: 90%;
+  object-fit: cover;
+  filter: blur(46px) saturate(1.5) brightness(.75);
+  opacity: .62;
+  mask:
+    linear-gradient(transparent, #000 26%, transparent),
+    linear-gradient(90deg, transparent, #000 32%, #000 68%, transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+.map-seat {
+  line-height: 1;
+  transition: color .15s, scale .15s;
+}
+button.map-seat:enabled:hover {
+  scale: 1.14;
+  z-index: 1;
+}
+button.map-seat:enabled:active {
+  scale: .94;
+}
+button.map-seat:disabled {
+  cursor: not-allowed;
+}
+.map-seat > * {
+  position: relative;
+  z-index: 1;
+  translate: 0 calc(var(--seat) * -.12);
+  color: #fff;
+}
+.map-seat[data-state="mine"] > * {
+  color: #141115;
+}
+.map-seat[data-state="mine"]::after {
+  box-shadow: 0 0 calc(var(--seat) * .55) rgb(255 235 156 / .6);
+}
+.map-seat[data-state="occupied"] > * {
+  color: #c0bac5;
+}
+.map-seat[data-state="blocked"]::after {
+  background: none;
+}
+.map-seat[data-state="blocked"] > * {
+  color: #8d8792;
+}
+.map-seat[data-pair="start"]::before {
+  border-right-width: 0;
+  border-bottom-right-radius: 0;
+  border-top-right-radius: 0;
+}
+.map-seat[data-pair="end"]::before {
+  border-left-width: 0;
+  border-bottom-left-radius: 0;
+  border-top-left-radius: 0;
+}
+.map-seat[data-pair="start"]::after {
+  right: calc(var(--seat) * .04);
+}
+.map-seat[data-pair="end"]::after {
+  left: calc(var(--seat) * .04);
+}
+.map-seat[data-space]::before {
+  border-width: calc(var(--seat) * .09);
+  border-radius: calc(var(--seat) * .2);
+}
+.map-seat[data-space]::after {
+  inset: calc(var(--seat) * .16);
+}
+.map-seat[data-space] > * {
+  translate: none;
+}

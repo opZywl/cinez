@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { LogOut, Ticket, UserRound, X } from 'lucide-react'
+import { LogOut, Ticket, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
-import { BASE_URL } from '../lib/base'
 import { initials, useAccount } from '../store/account'
-import { Button, Logo } from './ui'
+import { buttonClass } from './buttonClass'
+import { Button, CloseButton, Dialog } from './ui'
 
 export function AccountButton({ compact = false }: { compact?: boolean }) {
   const user = useAccount((s) => s.user)
@@ -25,13 +25,14 @@ export function AccountButton({ compact = false }: { compact?: boolean }) {
 
   if (!user) {
     return (
-      <button onClick={openAuth} aria-label="Entrar" className="flex min-h-10 items-center justify-center gap-1.5 text-sm text-fg/85 transition hover:text-accent">
-        <UserRound size={compact ? 18 : 16} />
-        {!compact && 'Entrar'}
-      </button>
+      <Button variant="quiet" onClick={openAuth} aria-label="Entrar" className="max-sm:w-11 max-sm:px-0!">
+        <UserRound size={19} className={compact ? '' : 'sm:hidden'} />
+        <span className="max-sm:sr-only">Entrar</span>
+      </Button>
     )
   }
 
+  const row = 'flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left font-medium transition-colors hover:bg-fg/10'
   return (
     <div
       ref={ref} className="relative"
@@ -45,32 +46,27 @@ export function AccountButton({ compact = false }: { compact?: boolean }) {
     >
       <button
         ref={button}
+        type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={uid}
         aria-label={`Conta de ${user.name}`}
-        className="gold-button grid size-8 place-items-center rounded-full text-xs font-bold text-ink transition hover:brightness-110"
+        className={`${buttonClass({ variant: 'inverse', size: 'icon' })} headline text-[1.35rem]! font-normal!`}
       >
         {initials(user.name)}
       </button>
       <div
         id={uid}
+        data-light="on"
         hidden={!open}
-        className={`panel enter absolute top-11 z-50 w-60 p-2 text-left text-sm shadow-2xl ${compact ? 'right-0' : '-right-24 sm:right-0'}`}
+        className={`absolute top-13 z-50 w-66 rounded-card bg-surface! p-2 text-left shadow-[0_24px_50px_-12px_rgb(0_0_0/.55)] ${compact ? 'right-0' : '-right-12 sm:right-0'}`}
       >
-        <div className="mx-3 border-b border-line py-3">
-          <p className="truncate font-semibold">{user.name}</p>
-          <p className="truncate text-xs text-muted">{user.email}</p>
+        <div className="mx-3 border-b border-line pt-2 pb-3.5">
+          <p className="headline truncate pb-0.5 text-[1.7rem] text-nowrap!">{user.name}</p>
+          <p className="truncate text-sm text-muted">{user.email}</p>
         </div>
-        <Link viewTransition to="/meus-ingressos" onClick={() => setOpen(false)} className="mt-2 flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-raised">
-          <Ticket size={17} className="text-accent" />Meus ingressos
-        </Link>
-        <button
-          onClick={() => { setOpen(false); logout() }}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-muted hover:bg-raised"
-        >
-          <LogOut size={17} />Sair
-        </button>
+        <Link viewTransition to="/meus-ingressos" onClick={() => setOpen(false)} className={`${row} mt-2`}><Ticket size={19} />Meus ingressos</Link>
+        <button type="button" onClick={() => { setOpen(false); logout() }} className={row}><LogOut size={19} />Sair</button>
       </div>
     </div>
   )
@@ -79,25 +75,11 @@ export function AccountButton({ compact = false }: { compact?: boolean }) {
 export function AuthDialog() {
   const open = useAccount((s) => s.authOpen)
   const close = useAccount((s) => s.closeAuth)
-  const dialog = useRef<HTMLDialogElement>(null)
   const uid = useId()
-
-  useEffect(() => {
-    const d = dialog.current
-    if (open && !d?.open) d?.showModal()
-    else if (!open && d?.open) d.close()
-  }, [open])
-
   return (
-    <dialog
-      ref={dialog}
-      onClose={close}
-      onClick={(e) => e.target === dialog.current && close()}
-      aria-labelledby={uid}
-      className="m-auto w-[calc(100%-2rem)] max-w-[422px] overflow-y-auto rounded-3xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm open:animate-[dialog-in_.3s_var(--ease-apple)]"
-    >
+    <Dialog open={open} onClose={close} aria-labelledby={uid} className="w-[min(94vw,27.5rem)] overflow-y-auto">
       {open && <AuthForm titleId={uid} />}
-    </dialog>
+    </Dialog>
   )
 }
 
@@ -119,35 +101,28 @@ function AuthForm({ titleId }: { titleId: string }) {
     login({ name: name || alias.replace(/\b\w/g, (c) => c.toUpperCase()) || 'Visitante', email })
   }
 
-  const input = 'mt-1.5 h-11 w-full rounded-xl border border-fg/15 bg-ink/50 px-4 text-base text-fg outline-none transition focus:border-accent'
+  const input = 'field mt-1.5 text-base font-normal'
   return (
-    <form onSubmit={submit} noValidate>
-      <div className="relative grid h-24 place-items-center bg-cover bg-center" style={{ backgroundImage: `url("${BASE_URL}sala.webp")` }}>
-        <Logo className="text-3xl" />
-        <button type="button" onClick={close} aria-label="Fechar" className="glass absolute top-3 right-3 grid size-9 place-items-center rounded-full border border-line hover:text-accent">
-          <X size={17} />
+    <form onSubmit={submit} noValidate className="p-6 sm:p-8">
+      <div className="flex items-start justify-between gap-4">
+        <h2 id={titleId} className="headline text-[2.9rem]">{signup ? 'Crie sua conta' : 'Entre na sua conta'}</h2>
+        <CloseButton onClick={close} />
+      </div>
+      <p className="mt-3 text-muted">Seus ingressos ficam salvos neste navegador. Use dados fictícios para testar.</p>
+      <div className="mt-6 space-y-4 font-semibold">
+        {signup && <label className="block">Nome<input name="name" autoComplete="off" className={input} required /></label>}
+        <label className="block">E-mail<input name="email" type="email" autoComplete="off" className={input} required /></label>
+        <label className="block">Senha fictícia<input name="password" type="password" placeholder="6 caracteres ou mais" autoComplete="new-password" className={input} required /></label>
+      </div>
+      {error && <p role="alert" className="mt-4 font-semibold text-danger">{error}</p>}
+      <Button type="submit" size="lg" className="mt-6 w-full">{signup ? 'Criar conta' : 'Entrar'}</Button>
+      <Button size="lg" variant="quiet" className="mt-2 w-full" onClick={() => login({ name: 'Visitante', email: 'visitante@cinez.example' })}>Usar conta de demonstração</Button>
+      <p className="mt-5 text-center text-muted">
+        {signup ? 'Já tem conta? ' : 'Ainda não tem conta? '}
+        <button type="button" onClick={() => { setSignup(!signup); setError('') }} className="font-semibold text-fg underline decoration-2 underline-offset-4 hover:text-accent">
+          {signup ? 'Entrar' : 'Criar agora'}
         </button>
-      </div>
-      <div className="p-5 sm:p-8">
-        <h2 id={titleId} className="headline text-3xl">{signup ? 'Crie sua conta' : 'Entre na sua conta'}</h2>
-        <p className="mt-2 text-sm text-muted">Seus ingressos ficam salvos neste navegador. Use dados fictícios para testar.</p>
-        <div className="mt-5 space-y-3 text-sm">
-          {signup && <label className="block">Nome<input name="name" autoComplete="off" className={input} required /></label>}
-          <label className="block">E-mail<input name="email" type="email" autoComplete="off" className={input} required /></label>
-          <label className="block">Senha fictícia<input name="password" type="password" placeholder="6 caracteres ou mais" autoComplete="new-password" className={input} required /></label>
-        </div>
-        {error && <p role="alert" className="mt-3 text-sm text-[#ff948c]">{error}</p>}
-        <Button type="submit" variant="accent" className="mt-6 w-full">{signup ? 'Criar conta' : 'Entrar'}</Button>
-        <Button type="button" variant="ghost" className="mt-2 w-full" onClick={() => login({ name: 'Visitante', email: 'visitante@cinez.example' })}>
-          Usar conta de demonstração
-        </Button>
-        <p className="mt-5 text-center text-sm text-muted">
-          {signup ? 'Já tem conta? ' : 'Ainda não tem conta? '}
-          <button type="button" onClick={() => { setSignup(!signup); setError('') }} className="text-accent hover:underline">
-            {signup ? 'Entrar' : 'Criar agora'}
-          </button>
-        </p>
-      </div>
+      </p>
     </form>
   )
 }

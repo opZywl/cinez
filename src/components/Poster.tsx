@@ -122,7 +122,7 @@ export function Poster({ film, className = '', bare = false, priority = false, s
     ? poster.replace('/tmdb-img/', 'https://image.tmdb.org/')
     : poster
   return (
-    <div className={`relative aspect-[2/3] overflow-hidden rounded-xl bg-elevated ${className}`}>
+    <div className={`relative aspect-[2/3] overflow-hidden rounded-[4px] bg-raised ${className}`}>
       {src && !failed.includes(src) ? (
         <img
           src={src}
@@ -141,10 +141,10 @@ export function Poster({ film, className = '', bare = false, priority = false, s
       ) : (
         <>
           <MotifArt motif={film.motif ?? 'orb'} palette={film.palette} className="absolute inset-0 h-full w-full" />
-          <p className="absolute inset-x-0 bottom-[10%] text-center font-serif text-[clamp(12px,1.4vw,20px)] leading-tight text-white">{film.title}</p>
+          <p className="headline absolute inset-x-[8%] bottom-[7%] text-[clamp(1.4rem,2.4vw,2.6rem)] text-white uppercase">{film.title}</p>
         </>
       )}
-      {!bare && film.rating && <RatingBadge rating={film.rating} className="absolute top-3 right-3" />}
+      {!bare && film.rating && <RatingBadge rating={film.rating} className="absolute top-2.5 right-2.5" />}
     </div>
   )
 }
