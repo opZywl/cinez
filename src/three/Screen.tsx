@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mediaUrl } from '../lib/base'
+import { filmFromImage, filmFromPalette, showFilm } from './film'
 import { useLayout } from './layout'
 import { sceneLevel, useScene } from './sceneStore'
+import { coverFrame } from './screenCover'
 import { useScreenPortal } from './screenPortal'
-import { radialTexture, screenTitleTexture } from './textures'
+import { screenTitleTexture } from './textures'
 
 const vertex = `
   varying vec2 vUv;
@@ -16,80 +18,35 @@ const vertex = `
 `
 
 const fragment = `
-  precision highp float;
   varying vec2 vUv;
   uniform float uTime;
-  uniform float uPlay;
-  uniform sampler2D uTitle;
+  uniform float uCard;
+  uniform float uReveal;
+  uniform float uAspect;
+  uniform vec4 uCover;
   uniform sampler2D uImage;
-  uniform float uHasImage;
-  uniform float uWaiting;
-  uniform float uImageAspect;
-  uniform float uScreenAspect;
-  uniform vec3 uC1;
-  uniform vec3 uC2;
-  uniform vec3 uC3;
+  uniform sampler2D uTitle;
+  uniform vec3 uDeep;
+  uniform vec3 uMain;
+  uniform vec3 uAccent;
 
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-  }
-  float fbm(vec2 p) {
-    float v = 0.0, a = 0.5;
-    for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
-    return v;
-  }
-
-  vec2 coverUV(vec2 uv, float imageAspect, float screenAspect) {
-    if (imageAspect > screenAspect) {
-      float scale = screenAspect / imageAspect;
-      return vec2(uv.x * scale + (1.0 - scale) * 0.5, uv.y);
-    }
-    float scale = imageAspect / screenAspect;
-    float pad = (1.0 - scale) * 0.5;
-    float y0 = pad;
-    if (imageAspect < 1.0) y0 = clamp(pad - 0.24, 0.0, 1.0 - scale);
-    return vec2(uv.x, uv.y * scale + y0);
+  vec3 card() {
+    vec2 p = (vUv - vec2(0.74 + 0.05 * sin(uTime * 0.11), -0.12)) * vec2(uAspect * 0.62, 1.0);
+    float light = exp(-dot(p, p) * 1.5);
+    float veil = exp(-pow((vUv.x - 0.36 - 0.07 * sin(uTime * 0.07)) * 2.3 + (vUv.y - 0.5) * 0.9, 2.0));
+    vec3 color = uDeep * 0.55 + uMain * (0.16 + 0.3 * veil) + uAccent * light * 0.55;
+    vec4 title = texture2D(uTitle, vUv);
+    return mix(color * (0.2 + 0.8 * uCard), title.rgb, title.a);
   }
 
   void main() {
-    vec2 uv = vUv;
-    vec2 c = (uv - 0.5) * vec2(uScreenAspect, 1.0);
-
-    vec3 idle = vec3(0.78, 0.76, 0.72) * (0.55 + 0.45 * smoothstep(1.5, 0.1, length(c * vec2(0.55, 1.0))));
-    float title = texture2D(uTitle, uv).a;
-    idle = mix(idle, vec3(0.06, 0.055, 0.05), title * 0.92);
-
-    float t = uTime;
-    vec3 film;
-    float flicker = 1.0;
-    if (uHasImage < 0.5) {
-      vec2 q = vec2(fbm(uv * 2.2 + vec2(t * 0.03, 0.0)), fbm(uv * 2.2 + vec2(5.2, t * 0.025)));
-      float n = fbm(uv * vec2(3.2, 1.8) + q * 1.6 + vec2(t * 0.02, -t * 0.015));
-      film = mix(uC1, uC2, smoothstep(0.25, 0.75, n));
-      film = mix(film, uC3, smoothstep(0.55, 0.9, n + q.x * 0.25) * 0.85);
-      float horizon = smoothstep(0.02, 0.0, abs(uv.y - 0.42 - 0.03 * sin(uv.x * 6.0 + t * 0.2)));
-      film += uC3 * horizon * 0.35;
-      film *= 0.55 + 0.7 * smoothstep(0.1, 0.85, q.y);
-      film *= 1.0 - 0.35 * length(c * vec2(0.4, 0.9));
-      film += (hash(uv * vec2(1931.0, 811.0) + fract(t * 7.0)) - 0.5) * 0.07;
-      flicker = 0.97 + 0.03 * sin(t * 37.0);
-
-    } else {
-      vec2 iuv = coverUV(uv, uImageAspect, uScreenAspect);
-      vec3 img = texture2D(uImage, iuv).rgb;
-      film = img * (1.0 - 0.08 * length(c * vec2(0.35, 0.8)));
-      flicker = 1.0;
-    }
-
-    vec3 col = mix(idle, film * flicker, uPlay * (1.0 - uWaiting));
-    gl_FragColor = vec4(col, 1.0);
-    #include <tonemapping_fragment>
+    vec3 film = texture2D(uImage, uCover.xy + vUv * uCover.zw).rgb;
+    gl_FragColor = vec4(mix(card(), film, uReveal), 1.0);
     #include <colorspace_fragment>
   }
 `
+
+const BLANK: [string, string, string] = ['#3a383e', '#7d7a83', '#c9c6cf']
 
 interface Props {
   palette: [string, string, string]
@@ -99,8 +56,9 @@ interface Props {
 
 export function Screen({ palette, caption, image }: Props) {
   const frame = useLayout().screen
-  const title = useMemo(() => screenTitleTexture('Cinez', caption), [caption])
-  const halo = useMemo(() => radialTexture('rgba(255,236,210,1)'), [])
+  const aspect = frame.width / frame.height
+  const title = useMemo(() => screenTitleTexture(caption), [caption])
+  useEffect(() => () => title.dispose(), [title])
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -108,74 +66,62 @@ export function Screen({ palette, caption, image }: Props) {
         fragmentShader: fragment,
         uniforms: {
           uTime: { value: 0 },
-          uPlay: { value: 0 },
-          uTitle: { value: title },
+          uCard: { value: 0 },
+          uReveal: { value: 0 },
+          uAspect: { value: aspect },
+          uCover: { value: new THREE.Vector4(0, 0, 1, 1) },
           uImage: { value: null as THREE.Texture | null },
-          uHasImage: { value: 0 },
-          uWaiting: { value: 0 },
-          uImageAspect: { value: 16 / 9 },
-          uScreenAspect: { value: frame.width / frame.height },
-          uC1: { value: new THREE.Color(palette[0]) },
-          uC2: { value: new THREE.Color(palette[1]) },
-          uC3: { value: new THREE.Color(palette[2]) },
+          uTitle: { value: title },
+          uDeep: { value: new THREE.Color(palette[0]) },
+          uMain: { value: new THREE.Color(palette[1]) },
+          uAccent: { value: new THREE.Color(palette[2]) },
         },
       }),
-    [title, palette, frame.width, frame.height],
+    [title, palette, aspect],
   )
+  useEffect(() => () => material.dispose(), [material])
   const screen = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null!)
   const corner = useRef([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()])
   const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   useEffect(() => () => useScreenPortal.getState().setPoints(null), [])
-  useEffect(() => () => material.dispose(), [material])
 
   useEffect(() => {
-    const uniforms = screen.current.material.uniforms
-    uniforms.uHasImage.value = 0
-    uniforms.uWaiting.value = image ? 1 : 0
-    if (!image) return
-    let tex: THREE.Texture | undefined
+    const { uImage, uCover, uCard } = material.uniforms
+    const fallback = () => {
+      uCard.value = 1
+      showFilm(filmFromPalette(palette))
+    }
+    if (!image) return fallback()
+    showFilm(filmFromPalette(BLANK))
+    let loaded: THREE.Texture | undefined
     let alive = true
-    new THREE.TextureLoader().setCrossOrigin('anonymous').load(
-      mediaUrl(image),
-      (t) => {
-        if (!alive) return t.dispose()
-        t.colorSpace = THREE.SRGBColorSpace
-        t.anisotropy = 8
-        t.generateMipmaps = true
-        t.minFilter = THREE.LinearMipmapLinearFilter
-        tex = t
-        uniforms.uImage.value = t
-        uniforms.uImageAspect.value = t.image.width / t.image.height
-        uniforms.uHasImage.value = 1
-        uniforms.uWaiting.value = 0
-      },
-      undefined,
-      () => alive && (uniforms.uWaiting.value = 0),
-    )
+    new THREE.TextureLoader().setCrossOrigin('anonymous').load(mediaUrl(image), (texture) => {
+      if (!alive) return texture.dispose()
+      const { width, height } = texture.image
+      const cover = coverFrame(width / height, aspect)
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.anisotropy = 8
+      loaded = texture
+      uImage.value = texture
+      uCover.value.set(cover.u, cover.v, cover.width, cover.height)
+      showFilm(filmFromImage(texture.image as HTMLImageElement, aspect) ?? filmFromPalette(palette))
+    }, undefined, () => alive && fallback())
     return () => {
       alive = false
-      tex?.dispose()
+      loaded?.dispose()
     }
-  }, [image, material])
-  useEffect(() => () => title.dispose(), [title])
-  useEffect(() => () => halo.dispose(), [halo])
-
-  const haloMat = useRef<THREE.MeshBasicMaterial>(null!)
-  const filmTint = useMemo(() => new THREE.Color(palette[1]).lerp(new THREE.Color(palette[2]), 0.4), [palette])
-  const idleTint = useMemo(() => new THREE.Color('#ffe9cf'), [])
+  }, [image, material, palette, aspect])
 
   useFrame((state, dt) => {
-    const playing = useScene.getState().playing ? 1 : 0
-    sceneLevel.screen += (playing - sceneLevel.screen) * (1 - Math.exp(-dt * 1.2))
+    const { playing, mode } = useScene.getState()
     const uniforms = screen.current.material.uniforms
+    sceneLevel.screen += (Number(playing) - sceneLevel.screen) * (1 - Math.exp(-dt * 1.8))
     if (!calm) uniforms.uTime.value += dt
-    uniforms.uPlay.value = sceneLevel.screen
-    haloMat.current.color.copy(idleTint).lerp(filmTint, sceneLevel.screen)
-    haloMat.current.opacity = 0.1 + 0.1 * sceneLevel.lights
+    const shown = uniforms.uImage.value ? sceneLevel.screen : 0
+    uniforms.uReveal.value = calm ? shown : THREE.MathUtils.damp(uniforms.uReveal.value, shown, 2.6, dt)
 
     const portal = useScreenPortal.getState()
-    const seated = useScene.getState().mode === 'pov' || useScene.getState().mode === 'show'
-    if (!seated) {
+    if (mode !== 'pov' && mode !== 'show') {
       if (portal.points) portal.setPoints(null)
       return
     }
@@ -198,21 +144,8 @@ export function Screen({ palette, caption, image }: Props) {
   })
 
   return (
-    <group position={[0, frame.y, frame.z]}>
-      <mesh ref={screen} material={material}>
-        <planeGeometry args={[frame.width, frame.height]} />
-      </mesh>
-      <mesh position-z={0.05} scale={[frame.width * 1.7, frame.height * 2.4, 1]}>
-        <planeGeometry />
-        <meshBasicMaterial
-          ref={haloMat}
-          map={halo}
-          transparent
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-          toneMapped={false}
-        />
-      </mesh>
-    </group>
+    <mesh ref={screen} material={material} position={[0, frame.y, frame.z]}>
+      <planeGeometry args={[frame.width, frame.height]} />
+    </mesh>
   )
 }

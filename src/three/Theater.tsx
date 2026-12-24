@@ -1,9 +1,10 @@
-import { Suspense, useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import { AdaptiveDpr, Html, PerformanceMonitor } from '@react-three/drei'
 import { seatKindLabel } from '../data/seats'
 import { CameraRig } from './CameraRig'
+import type { Insets } from './framing'
 import { Lights } from './Lights'
 import { Room } from './Room'
 import { Screen } from './Screen'
@@ -26,45 +27,51 @@ interface Props {
   trailer?: string
   mood?: RoomMood
   interactive?: boolean
+  insets?: Partial<Insets>
   onSeatClick?: (id: string) => void
 }
 
 const NONE = new Set<string>()
+const WIDE: Insets = { top: 20, right: 28, bottom: 60, left: 28 }
+const TALL: Insets = { top: 58, right: 12, bottom: 58, left: 12 }
 
-export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE, selected, palette, caption, image, trailer, mood = roomMood(), interactive = true, onSeatClick }: Props) {
+export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE, selected, palette, caption, image, trailer, mood = roomMood(), interactive = true, insets, onSeatClick }: Props) {
   const maxDpr = Math.min(window.devicePixelRatio || 1, layout.seats.length > 250 ? 1.35 : 1.75)
   const [dpr, setDpr] = useState(maxDpr)
   const s = layout.scale
   return (
     <>
     <Canvas
+      flat
       dpr={dpr}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
-      camera={{ fov: 48, near: 0.1, far: 120 * s, position: [0, 34 * s, 13 * s] }}
+      camera={{ fov: 44, near: 0.1, far: 160 * s, position: [0, 34 * s, 13 * s] }}
       onPointerMissed={() => useScene.getState().setHovered(null)}
       onCreated={({ camera }) => camera.layers.enable(1)}
       className="touch-none"
     >
       <LayoutContext value={layout}>
-        <color attach="background" args={['#050404']} />
-        <fog attach="fog" args={['#050404', 34 * s, 70 * s]} />
+        <color attach="background" args={['#0f0d10']} />
         <PerformanceMonitor onDecline={() => setDpr(Math.min(1, maxDpr))} onIncline={() => setDpr(maxDpr)} />
         <AdaptiveDpr pixelated={false} />
 
-        <Suspense fallback={null}>
-          <Lights palette={palette} mood={mood} />
-        </Suspense>
+        <Lights mood={mood} />
         <Room mood={mood} />
         <Screen palette={palette} caption={caption} image={image} />
         <Seats occupied={occupied} blocked={blocked} selected={selected} interactive={interactive} mood={mood} onSeatClick={onSeatClick} />
         {interactive && <SeatLabels occupied={occupied} blocked={blocked} selected={selected} />}
-        <CameraRig />
+        <Rig insets={insets} />
         {interactive && <HoverLabel occupied={occupied} blocked={blocked} selected={selected} />}
       </LayoutContext>
     </Canvas>
     {trailer && <ScreenTrailer trailer={trailer} />}
     </>
   )
+}
+
+function Rig({ insets }: { insets?: Partial<Insets> }) {
+  const tall = useThree((s) => s.size.width < s.size.height * 1.1)
+  return <CameraRig insets={{ ...(tall ? TALL : WIDE), ...insets }} />
 }
 
 function ScreenTrailer({ trailer }: { trailer: string }) {
