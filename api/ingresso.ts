@@ -234,7 +234,7 @@ class Upstream extends Error {
   constructor(status: number) {
     super(`Ingresso.com respondeu ${status}`)
     this.upstreamStatus = status
-    this.status = status === 404 ? 404 : 502
+    this.status = status === 404 || status === 204 ? 404 : 502
   }
 }
 
@@ -242,8 +242,13 @@ class ContractError extends Error {}
 
 async function request<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT) })
-  if (!res.ok) throw new Upstream(res.status)
+  if (!res.ok || res.status === 204) throw new Upstream(res.status)
   return res.json() as Promise<T>
+}
+
+function emptyList(error: unknown): [] {
+  if (error instanceof Upstream && error.upstreamStatus === 204) return []
+  throw error
 }
 
 const get = <T>(path: string) => request<T>(`${API}${path}`)
@@ -404,7 +409,7 @@ async function programacao(cinemaId: string): Promise<Programacao> {
     address: '',
   }
   const [days, events] = await Promise.all([
-    get<RawDay[]>(`/sessions/city/${cityId}/theater/${cinema.id}/partnership/${PARTNER}`),
+    get<RawDay[]>(`/sessions/city/${cityId}/theater/${cinema.id}/partnership/${PARTNER}`).catch(emptyList),
     get<RawMovie[] | { items?: RawMovie[] }>(`/events/city/${cityId}/partnership/${PARTNER}`).catch(() => []),
   ])
   const details = new Map((Array.isArray(events) ? events : events.items ?? []).map((e) => [e.id, e]))

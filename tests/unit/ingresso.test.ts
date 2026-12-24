@@ -269,3 +269,19 @@ it('guarda o alias da API e não inventa laser pelo nome da sala', async () => {
     { id: 'ig-70', room: 'Sala 4 - LASER', format: 'Dublado', tags: ['Dolby Atmos', 'INFINITY VISION'] },
   ])
 })
+
+it('trata a resposta vazia como cinema sem sessões', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/sessions/')) return new Response(null, { status: 204 })
+    if (url.includes('/theaters/1587')) return Response.json([{ ...theater, id: '1587', name: 'Outros eventos' }])
+    return Response.json([])
+  }))
+  const response = await call('programacao/1587')
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({ films: [], sessions: [], theater: { id: '1587' } })
+})
+
+it('responde não encontrado quando a sessão volta vazia', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+  expect((await call('sessao/123')).status).toBe(404)
+})
