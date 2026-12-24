@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SEAT_KINDS } from '../../src/data/seats'
 import { roomMood, seatFit, seatForm } from '../../src/three/roomMood'
 
 describe('sala especial', () => {
@@ -6,9 +7,11 @@ describe('sala especial', () => {
     const mood = roomMood(['VIP', 'Laser'])
     expect(mood.name).toBe('VIP · Laser')
     expect(mood.vipSeats).toBe(true)
-    expect(mood.led).toBe('#5ec8ff')
+    expect(mood.led).toBe(roomMood(['Laser']).led)
+    expect(mood.led).not.toBe(roomMood(['VIP']).led)
     expect(seatForm('casal', mood)).toBe('namoradeira')
-    expect(seatFit('casal', mood).color).toBe('#c9863a')
+    expect(seatFit('casal', mood).color).toBe(SEAT_KINDS.comum.color)
+    expect(seatFit('casal', roomMood([])).color).toBeUndefined()
   })
 
   it('usa o nome que a API enviou e não troca Infinity por XD', () => {
@@ -40,7 +43,7 @@ describe('sala especial', () => {
     expect(seatForm('cadeirante', plain)).toBe('cadeira')
     expect(seatForm('obeso', plain)).toBe('larga')
     expect(seatForm('movimento', plain)).toBe('dbox')
-    expect(seatFit('vip', plain).color).toBe('#c9863a')
+    expect(seatFit('vip', plain).color).toBe(SEAT_KINDS.vip.color)
     expect(seatForm('comum', roomMood(['D-BOX']))).toBe('dbox')
   })
 })

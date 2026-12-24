@@ -1,246 +1,273 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { floorAt, rowZ, useLayout, type Layout } from './layout'
+import { floorAt, rowY, rowZ, useLayout, type Layout, type Vec3 } from './layout'
+import { filmChunk, finish, finishChunk, lampChunk, light } from './light'
 import { roomMood, type RoomMood } from './roomMood'
-import { sceneLevel } from './sceneStore'
-import { Velvet } from './Velvet'
-import { coneTexture } from './textures'
+import { sheet } from './sheet'
+import { grainTexture } from './textures'
+import { Drapes } from './Drapes'
 
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => {
-  const g = new THREE.BoxGeometry(w, h, d)
-  g.translate(x, y, z)
-  return g
-}
+const BLADE = 2.3
+const RELIEF = { near: 0.05, far: 0.2 }
+const SLIT = { low: 1.05, high: 4.1 }
+const FLUTES = 8
 
-function merge(list: THREE.BufferGeometry[]) {
-  const m = mergeGeometries(list)!
-  list.forEach((g) => g.dispose())
-  return m
-}
-
-const sconcesOf = (layout: Layout) =>
-  layout.sconces.flatMap((z) => [-1, 1].map((side) => ({ side, z, y: floorAt(layout, z) + 3.6 })))
-
-function segments(halfWidth: number, aisles: Layout['aisles']) {
-  const cuts = [...aisles].sort((a, b) => a.x - b.x)
-  const list: [number, number][] = []
-  let from = -halfWidth
-  for (const a of cuts) {
-    if (a.x - a.half > from + 0.01) list.push([from, a.x - a.half])
-    from = Math.max(from, a.x + a.half)
+const wallVertex = `
+  attribute float aShade;
+  attribute vec3 aSlit;
+  varying vec3 vPos;
+  varying vec3 vFace;
+  varying vec3 vSlit;
+  varying float vShade;
+  void main() {
+    vPos = position;
+    vFace = normal;
+    vSlit = aSlit;
+    vShade = aShade;
+    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
   }
-  if (halfWidth > from + 0.01) list.push([from, halfWidth])
-  return list
-}
+`
 
-function buildRoom(layout: Layout) {
-  const { room, screen, aisles, rowDepth: D, rowRise: R, firstRowZ, lines } = layout
-  const W = room.halfWidth
-  const length = room.back - room.front
-  const mid = (room.front + room.back) / 2
-  const sconces = sconcesOf(layout)
-  const stepsList: THREE.BufferGeometry[] = []
-  const ledList: THREE.BufferGeometry[] = []
-  const trim: THREE.BufferGeometry[] = []
-  const runner: THREE.BufferGeometry[] = []
+const wallFragment = `
+  uniform vec3 uWall;
+  uniform vec3 uFill;
+  uniform vec3 uSlit;
+  uniform sampler2D uGrain;
+  varying vec3 vPos;
+  varying vec3 vFace;
+  varying vec3 vSlit;
+  varying float vShade;
+  ${filmChunk}
+  ${finishChunk}
+
+  vec2 flute() {
+    float at = (vPos.z - vSlit.x) / ${(BLADE / FLUTES).toFixed(4)};
+    float f = fract(at) - 0.5;
+    float blur = fwidth(at);
+    float body = smoothstep(0.5, 0.5 - max(0.14, blur * 1.6), abs(f));
+    float clear = 1.0 - smoothstep(0.16, 0.42, blur);
+    return vec2(f * 2.1 * body * clear, mix(0.84, 0.46 + 0.54 * body, clear));
+  }
+
+  float slitWash() {
+    float t = max(vPos.z - vSlit.x, 0.0);
+    float h = vPos.y - vSlit.y - ${SLIT.low.toFixed(2)};
+    float l = ${(SLIT.high - SLIT.low).toFixed(2)};
+    float r = t * t + 0.1;
+    float span = 0.5 * (h / sqrt(h * h + r) + (l - h) / sqrt((l - h) * (l - h) + r));
+    return max(span, 0.0) * 0.05 / r * vSlit.z;
+  }
+
+  void main() {
+    vec3 n = normalize(vFace);
+    float ceiling = step(0.7, abs(n.y));
+    vec2 slat = mix(vec2(0.0, 1.0), flute(), step(0.7, abs(n.x)));
+    n = normalize(n + vec3(0.0, 0.0, slat.x));
+    vec2 weave = mix(vPos.zy, vPos.xz, ceiling);
+    float grain = 0.8 + 0.4 * texture2D(uGrain, weave * 0.7).r;
+    float above = max(vPos.y - vSlit.y, 0.0);
+    float foot = 1.0 - 0.6 * exp(-above * 2.2) * (1.0 - ceiling);
+    vec3 color = uWall * uFill * mix(1.0, 0.45, smoothstep(3.5, 9.5, above));
+    color += uSlit * slitWash() * (1.0 - slat.x * 0.6);
+    color += filmColor(vPos, n) * received(filmFlux(vPos), n) * uFilmLevel * 0.8;
+    gl_FragColor = vec4(shoulder(color * grain * foot * vShade * slat.y), 1.0);
+    ${finish}
+  }
+`
+
+const floorVertex = `
+  attribute vec4 aEdge;
+  varying vec3 vPos;
+  varying vec3 vFace;
+  varying vec4 vEdge;
+  void main() {
+    vPos = position;
+    vFace = normal;
+    vEdge = aEdge;
+    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  }
+`
+
+const floorFragment = `
+  uniform vec3 uFloor;
+  uniform vec3 uFill;
+  uniform vec3 uHouse;
+  uniform vec3 uLampColor;
+  uniform float uFirstRow;
+  uniform sampler2D uGrain;
+  varying vec3 vPos;
+  varying vec3 vFace;
+  varying vec4 vEdge;
+  ${filmChunk}
+  ${lampChunk}
+  ${finishChunk}
+
+  vec3 mirrored(vec3 n) {
+    vec3 ray = reflect(normalize(vPos - cameraPosition), n);
+    if (ray.z > -0.05) return vec3(0.0);
+    vec2 hit = vPos.xy + ray.xy * ((uFrame.w - vPos.z) / ray.z) + vec2(0.0, 1.1);
+    vec2 uv = (hit - vec2(0.0, uFrame.z)) / (uFrame.xy * 2.0) + 0.5;
+    vec2 inside = smoothstep(vec2(-0.06), vec2(0.1), uv) * smoothstep(vec2(-0.06), vec2(0.1), 1.0 - uv);
+    float graze = pow(1.0 - abs(ray.y), 3.0);
+    return texture2D(uFilm, clamp(uv, 0.02, 0.98)).rgb * inside.x * inside.y * (0.05 + 0.35 * graze);
+  }
+
+  void main() {
+    vec3 n = normalize(vFace);
+    float level = step(0.5, n.y);
+    float grain = 0.7 + 0.6 * texture2D(uGrain, (vPos.xz + vPos.yy) * 0.9).r;
+    float riser = 1.0 - 0.55 * exp(-max(vEdge.x - vPos.z, 0.0) * 5.0) * vEdge.y;
+    float hidden = mix(1.0, vEdge.z, smoothstep(uFirstRow - 1.2, uFirstRow + 0.4, vPos.z));
+    float from = vPos.z - vEdge.w;
+    float soft = fwidth(vPos.z);
+    float trim = level * (1.0 - smoothstep(0.035 - soft, 0.035 + soft, from)) * vEdge.y;
+    vec3 spill = mix(filmColor(vPos, n * 0.6), uFilmMean, 0.45) * uFilmLevel;
+    float bounce = exp(-max(vPos.z - uFrame.w, 0.0) * 0.42) * 0.05 * level;
+    vec3 color = uFloor * (uFill + uHouse * max(n.y, 0.15));
+    color += spill * (received(filmFlux(vPos), n) * 0.21 + bounce) * hidden;
+    color *= grain * riser;
+    color += trim * (uFill * 0.05 + spill * 0.14);
+    color += mirrored(n) * uFilmLevel * 0.5 * hidden * level;
+    color += mix(uLampColor, vec3(1.0), 0.35) * lampLight(vPos, 1.3) * 0.62 * (0.35 + 0.65 * max(n.y, 0.0)) * grain * riser;
+    gl_FragColor = vec4(shoulder(color), 1.0);
+    ${finish}
+  }
+`
+
+const glowVertex = `
+  attribute vec3 aGlow;
+  attribute vec2 aSpot;
+  varying vec3 vGlow;
+  varying vec2 vSpot;
+  void main() {
+    vGlow = aGlow;
+    vSpot = aSpot;
+    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  }
+`
+
+const glowFragment = `
+  uniform vec3 uSlit;
+  uniform vec3 uGuide;
+  varying vec3 vGlow;
+  varying vec2 vSpot;
+  void main() {
+    gl_FragColor = vec4(uSlit * vGlow.x + uGuide * vGlow.y, 1.0);
+    #include <colorspace_fragment>
+    float fade = max(1.0 - length(vSpot), 0.0);
+    gl_FragColor.rgb *= mix(1.0, fade * fade, vGlow.z);
+  }
+`
+
+const SPOT = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+
+function buildWalls(layout: Layout, reach: number) {
+  const { room, screen, firstRowZ, scale } = layout
+  const top = room.height + 10 * scale
+  const walls = sheet({ aShade: 1, aSlit: 3 })
+  const ceiling = sheet({ aShade: 1, aSlit: 3 })
+  const glow = sheet({ aGlow: 3, aSpot: 2 })
+  const start = screen.z + 4
+  const level = (z: number) => {
+    const lit = 0.3 + 0.7 * THREE.MathUtils.smoothstep(z, firstRowZ - 1.5, firstRowZ + 5)
+    return z < firstRowZ - 2 ? 0 : lit * (1 - 0.85 * THREE.MathUtils.smoothstep(z, room.back - 2, room.back + 3))
+  }
   for (const side of [-1, 1]) {
-    for (const offset of [0, 0.13]) {
-      trim.push(box(0.055, 0.07, length, side * (W - 0.04), room.height - 1.82 + offset, mid))
-    }
-    ledList.push(box(0.06, 0.035, length, side * (W - 0.04), room.height - 1.75, mid))
-    trim.push(box(1.02, 0.15, 0.44, side * (W - 0.46), screen.y - 0.75, -0.48))
-  }
-  for (const y of [screen.y - screen.height / 2 - 0.39, screen.y + screen.height / 2 + 0.41]) {
-    trim.push(box(screen.width + 0.85, 0.07, 0.09, 0, y, screen.z + 0.04))
-    ledList.push(box(screen.width + 0.85, 0.025, 0.04, 0, y + 0.02, screen.z + 0.1))
-  }
-  for (const light of sconces) {
-    const x = light.side * (W - 0.18)
-    trim.push(box(0.19, 1.4, 0.45, x, light.y, light.z))
-    for (const z of [-0.15, 0, 0.15]) {
-      ledList.push(box(0.05, z === 0 ? 1.14 : 0.84, 0.075, x - light.side * 0.11, light.y, light.z + z))
-    }
-    for (const sign of [-1, 1]) {
-      trim.push(box(0.04, room.height - 2.4, 0.035, x, (room.height - 2.4) / 2, light.z + sign * 1.88))
+    const x = (depth: number) => side * (room.halfWidth - depth)
+    for (let z = start; z < reach; z += BLADE) {
+      const end = z + BLADE
+      const slit = [z, floorAt(layout, z), z > start ? level(z) : 0]
+      walls.quad([[x(RELIEF.near), 0, z], [x(RELIEF.far), 0, end], [x(RELIEF.far), top, end], [x(RELIEF.near), top, z]], [-side, 0, 0], { aShade: [1], aSlit: slit })
+      const base = floorAt(layout, end)
+      walls.quad([[x(RELIEF.far), 0, end], [x(RELIEF.near), 0, end], [x(RELIEF.near), top, end], [x(RELIEF.far), top, end]], [0, 0, 1], { aShade: [0.8], aSlit: [end, base, level(end) * 0.12] })
+      const [a, b, front] = [x(RELIEF.near + 0.02), x(RELIEF.near + 0.075), end + 0.012]
+      glow.quad([[a, base + SLIT.low, front], [b, base + SLIT.low, front], [b, base + SLIT.high, front], [a, base + SLIT.high, front]], [0, 0, 1], { aGlow: [level(end), 0, 0], aSpot: [0, 0] })
     }
   }
+  const W = room.halfWidth
+  const plank = 1.9
+  for (let z = room.front; z < room.back; z += plank) {
+    const end = Math.min(z + plank, room.back)
+    const [near, far] = [room.height, room.height - 0.2]
+    const plain = { aSlit: [0, 0, 0] }
+    ceiling.quad([[-W, near, z], [W, near, z], [W, far, end], [-W, far, end]], [0, -1, 0], { ...plain, aShade: [0.8] })
+    ceiling.quad([[-W, far, end], [W, far, end], [W, near, end], [-W, near, end]], [0, 0, 1], { ...plain, aShade: [0.35] })
+  }
+  walls.quad([[-W, 0, room.back], [W, 0, room.back], [W, room.height, room.back], [-W, room.height, room.back]], [0, 0, -1], { aShade: [0.7], aSlit: [0, 0, 0] })
+  return { walls: walls.build(), ceiling: ceiling.build(), glow }
+}
 
-  const blocks = segments(W, aisles)
-  for (let i = 1; i < lines; i++) {
-    const h = i * R
-    const z = rowZ(layout, i)
-    for (const [a, b] of blocks) stepsList.push(box(b - a, h, D, (a + b) / 2, h / 2, z))
-    for (const side of [-1, 1]) {
-      ledList.push(box(0.48, 0.022, 0.045, side * (W - 0.65), h + 0.01, z - D / 2 + 0.02))
-    }
-    for (const aisle of aisles) {
-      const A = aisle.half
-      stepsList.push(box(A * 2, h - R / 2, D / 2, aisle.x, (h - R / 2) / 2, z - D / 4))
-      stepsList.push(box(A * 2, h, D / 2, aisle.x, h / 2, z + D / 4))
-      for (const step of [0, 1]) {
-        const y = h - (step * R) / 2
-        const center = z + ((step ? -1 : 1) * D) / 4
-        runner.push(box(A * 2 - 0.14, 0.02, D / 2, aisle.x, y + 0.012, center))
-        for (const side of [-1, 1]) {
-          trim.push(box(0.035, 0.012, D / 2, aisle.x + side * (A - 0.15), y + 0.025, center))
-          ledList.push(box(0.29, 0.04, 0.035, aisle.x + side * (A - 0.25), y + 0.015, center - D / 4))
-        }
+function buildFloor(layout: Layout, reach: number, glow: ReturnType<typeof buildWalls>['glow']) {
+  const { room, rowDepth: D, rowRise: R, firstRowZ, lines, aisles } = layout
+  const W = room.halfWidth
+  const floor = sheet({ aEdge: 4 })
+  const slab = (x0: number, x1: number, y: number, z0: number, z1: number, hidden: number, riser = 1) =>
+    floor.quad([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, 1, 0], { aEdge: [z1, riser, hidden, z0] })
+  const face = (a: Vec3, b: Vec3, height: number, toward: Vec3, hidden = 0.2) =>
+    floor.quad([a, b, [b[0], b[1] + height, b[2]], [a[0], a[1] + height, a[2]]], toward, { aEdge: [a[2] + 9, 0, hidden, a[2]] })
+  const patch = (x: number, y: number, z: number, wide: number, deep: number): [Vec3, Vec3, Vec3, Vec3] =>
+    [[x - wide, y, z - deep], [x + wide, y, z - deep], [x + wide, y, z + deep], [x - wide, y, z + deep]]
+  const guide = (x: number, y: number, edge: number) => {
+    glow.quad(patch(x, y + 0.008, edge + 0.055, 0.06, 0.016), [0, 1, 0], { aGlow: [0, 1, 0], aSpot: [0, 0] })
+    glow.quad(patch(x, y + 0.006, edge + 0.2, 0.3, 0.2), [0, 1, 0], { aGlow: [0, 0.05, 1], aSpot: SPOT })
+  }
+  slab(-W, W, 0, room.front, firstRowZ - D / 2, 1, 0)
+  for (let line = 0; line < lines; line++) {
+    const z = rowZ(layout, line)
+    const last = line === lines - 1
+    slab(-W, W, rowY(layout, line), z - D / 2, last ? reach : z + D / 2, 0.3)
+    if (line) face([-W, rowY(layout, line - 1), z - D / 2], [W, rowY(layout, line - 1), z - D / 2], R, [0, 0, -1])
+  }
+  for (const { x, half, lines: open } of aisles) {
+    for (let line = 1; line < lines; line++) {
+      if (!open.has(line - 1) || !open.has(line)) continue
+      const y = rowY(layout, line - 1)
+      const z = rowZ(layout, line) - D / 2
+      const [a, b] = [x - half + 0.06, x + half - 0.06]
+      slab(a, b, y + R / 2, z - D / 2, z, 0.6)
+      face([a, y, z - D / 2], [b, y, z - D / 2], R / 2, [0, 0, -1])
+      face([a, y, z - D / 2], [a, y, z], R / 2, [-1, 0, 0])
+      face([b, y, z - D / 2], [b, y, z], R / 2, [1, 0, 0])
+      for (const [height, edge] of [[y + R / 2, z - D / 2], [y + R, z]]) {
+        for (const side of [-1, 1]) guide(x + side * (half - 0.17), height, edge)
       }
     }
   }
-  const lastH = (lines - 1) * R
-  const backDepth = room.back - (rowZ(layout, lines - 1) + D / 2)
-  stepsList.push(box(W * 2, Math.max(lastH, 0.001), backDepth, 0, lastH / 2, room.back - backDepth / 2))
-
-  const z0 = firstRowZ - D / 2
-  const z1 = rowZ(layout, lines - 1) + D / 2
-  const len = Math.hypot(z1 - z0, lastH)
-  const angle = Math.atan2(lastH, z1 - z0)
-  const struct: THREE.BufferGeometry[] = []
-  for (const side of [-1, 1]) {
-    const rail = new THREE.BoxGeometry(0.06, 0.06, len)
-    rail.rotateX(-angle)
-    rail.translate(side * (W - 0.12), 1.0 + lastH / 2, (z0 + z1) / 2)
-    struct.push(rail)
-    const strip = new THREE.BoxGeometry(0.03, 0.012, len)
-    strip.rotateX(-angle)
-    strip.translate(side * (W - 0.12), 0.965 + lastH / 2, (z0 + z1) / 2)
-    ledList.push(strip)
-  }
-
-  for (let z = room.front + 1.6; z < room.back; z += 2) {
-    for (const side of [-1, 1]) {
-      struct.push(box(0.22, room.height, 0.14, side * (W - 0.11), room.height / 2, z + 1.6))
-    }
-  }
-  for (const s of sconces) struct.push(box(0.08, 0.36, 0.16, s.side * (W - 0.04), s.y, s.z))
-  struct.push(box(screen.width + 0.6, screen.height + 0.6, 0.1, 0, screen.y, screen.z - 0.06))
-
-  return {
-    structure: merge(struct),
-    steps: merge(stepsList),
-    leds: merge(ledList),
-    brass: merge(trim),
-    aisle: runner.length ? merge(runner) : null,
-  }
+  return floor.build()
 }
 
 export function Room({ mood = roomMood() }: { mood?: RoomMood }) {
   const layout = useLayout()
-  const { room, firstRowZ, rowDepth } = layout
-  const { structure, steps, leds, brass, aisle } = useMemo(() => buildRoom(layout), [layout])
+  const geometry = useMemo(() => {
+    const reach = layout.room.back + 14 * layout.scale
+    const { walls, ceiling, glow } = buildWalls(layout, reach)
+    return { walls, ceiling, floor: buildFloor(layout, reach, glow), glow: glow.build() }
+  }, [layout])
+  useEffect(() => () => Object.values(geometry).forEach((part) => part.dispose()), [geometry])
+  const ceiling = useRef<THREE.Mesh>(null!)
+  useFrame(({ camera }) => { ceiling.current.visible = camera.position.y < layout.room.height })
 
-  const ledMat = useRef<THREE.MeshBasicMaterial>(null!)
-  useFrame(() => {
-    ledMat.current.color.set(mood.led).multiplyScalar(0.2 + sceneLevel.lights * 0.68)
-  })
+  const grain = useMemo(() => grainTexture(), [])
+  useEffect(() => () => grain.dispose(), [grain])
 
-  const W = room.halfWidth
-  const L = room.back - room.front
-  const midZ = (room.back + room.front) / 2
+  const materials = useMemo(() => {
+    const shared = { ...light, uGrain: { value: grain } }
+    return {
+      walls: new THREE.ShaderMaterial({ vertexShader: wallVertex, fragmentShader: wallFragment, uniforms: { ...shared, uWall: { value: new THREE.Color(mood.wall) } } }),
+      floor: new THREE.ShaderMaterial({ vertexShader: floorVertex, fragmentShader: floorFragment, uniforms: { ...shared, uFloor: { value: new THREE.Color('#1f1b21') }, uFirstRow: { value: layout.firstRowZ - layout.rowDepth / 2 } } }),
+      glow: new THREE.ShaderMaterial({ vertexShader: glowVertex, fragmentShader: glowFragment, uniforms: shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    }
+  }, [grain, mood.wall, layout])
+  useEffect(() => () => Object.values(materials).forEach((material) => material.dispose()), [materials])
 
   return (
     <group>
-      <mesh position={[0, 0, (room.front + firstRowZ) / 2]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[W * 2, firstRowZ - room.front + rowDepth]} />
-        <meshStandardMaterial color="#1b1517" roughness={0.95} />
-      </mesh>
-      <mesh geometry={steps}>
-        <meshStandardMaterial color="#201a1c" roughness={0.92} />
-      </mesh>
-
-      <mesh position={[-W, room.height / 2, midZ]} rotation-y={Math.PI / 2}>
-        <planeGeometry args={[L, room.height]} />
-        <meshStandardMaterial color={mood.wall} roughness={0.85} />
-      </mesh>
-      <mesh position={[W, room.height / 2, midZ]} rotation-y={-Math.PI / 2}>
-        <planeGeometry args={[L, room.height]} />
-        <meshStandardMaterial color={mood.wall} roughness={0.85} />
-      </mesh>
-      <mesh position={[0, room.height, midZ]} rotation-x={Math.PI / 2}>
-        <planeGeometry args={[W * 2, L]} />
-        <meshStandardMaterial color="#0d0b0b" roughness={1} />
-      </mesh>
-      <mesh position={[0, room.height / 2, room.front]}>
-        <planeGeometry args={[W * 2, room.height]} />
-        <meshStandardMaterial color="#0a0909" roughness={1} />
-      </mesh>
-      <mesh position={[0, room.height / 2, room.back]} rotation-y={Math.PI}>
-        <planeGeometry args={[W * 2, room.height]} />
-        <meshStandardMaterial color="#141112" roughness={1} />
-      </mesh>
-      <mesh position={[0, room.height - 1.6, room.back - 0.02]} rotation-y={Math.PI}>
-        <planeGeometry args={[0.9, 0.5]} />
-        <meshBasicMaterial color="#fff2dc" toneMapped={false} />
-      </mesh>
-
-      <Velvet color={mood.velvet} />
-      <SconceGlows color={mood.light} />
-      {aisle && (
-        <mesh geometry={aisle}>
-          <meshStandardMaterial color="#791129" roughness={1} />
-        </mesh>
-      )}
-      <mesh geometry={brass}>
-        <meshStandardMaterial color="#c58646" metalness={0.52} roughness={0.42} />
-      </mesh>
-      <mesh geometry={structure}>
-        <meshStandardMaterial color="#1a1516" roughness={0.6} metalness={0.2} />
-      </mesh>
-      <mesh geometry={leds}>
-        <meshBasicMaterial ref={ledMat} toneMapped={false} />
-      </mesh>
-
+      <mesh geometry={geometry.walls} material={materials.walls} frustumCulled={false} />
+      <mesh ref={ceiling} geometry={geometry.ceiling} material={materials.walls} frustumCulled={false} />
+      <mesh geometry={geometry.floor} material={materials.floor} frustumCulled={false} />
+      <mesh geometry={geometry.glow} material={materials.glow} frustumCulled={false} />
+      <Drapes color={mood.drape} grain={grain} />
     </group>
-  )
-}
-
-function SconceGlows({ color }: { color: string }) {
-  const layout = useLayout()
-  const ref = useRef<THREE.InstancedMesh>(null!)
-  const map = useMemo(() => coneTexture(), [])
-  const geometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(2.8, 3.4)
-    g.translate(0, 1.7, 0)
-    return g
-  }, [])
-  const sconces = useMemo(() => sconcesOf(layout), [layout])
-  const count = sconces.length * 2
-
-  useLayoutEffect(() => {
-    const o = new THREE.Object3D()
-    let i = 0
-    for (const s of sconces) {
-      for (const dir of [1, -1]) {
-        o.position.set(s.side * (layout.room.halfWidth - 0.05), s.y + dir * 0.54, s.z)
-        o.rotation.set(0, (-s.side * Math.PI) / 2, dir === 1 ? 0 : Math.PI)
-        o.scale.set(1, dir === 1 ? 1 : 0.8, 1)
-        o.updateMatrix()
-        ref.current.setMatrixAt(i++, o.matrix)
-      }
-    }
-    ref.current.instanceMatrix.needsUpdate = true
-    ref.current.computeBoundingSphere()
-  }, [sconces, layout])
-
-  const mat = useRef<THREE.MeshBasicMaterial>(null!)
-  useFrame(() => {
-    mat.current.opacity = 0.15 + sceneLevel.lights * 0.85
-  })
-
-  return (
-    <instancedMesh ref={ref} args={[geometry, undefined, count]}>
-      <meshBasicMaterial
-        ref={mat}
-        map={map}
-        color={color}
-        transparent
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-        toneMapped={false}
-      />
-    </instancedMesh>
   )
 }

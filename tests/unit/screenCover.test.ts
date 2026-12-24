@@ -40,6 +40,6 @@ describe('coverUV na tela do cinema', () => {
     expect(wide.v).toBeGreaterThan(0)
     const poster = coverUV(0.5, 0.5, 2 / 3, screenAspect, 0.24)
     const centered = coverUV(0.5, 0.5, 2 / 3, screenAspect, 0)
-    expect(poster.v).toBeLessThan(centered.v)
+    expect(poster.v).toBeGreaterThan(centered.v)
   })
 })

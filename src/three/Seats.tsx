@@ -1,91 +1,161 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { SEAT_KINDS } from '../data/seats'
-import { useLayout, type SeatKind } from './layout'
-import { seatFit, seatForm, type RoomMood, type SeatForm } from './roomMood'
+import { buildChair, type ChairShape } from './chair'
+import { useLayout, type SeatInfo } from './layout'
+import { filmChunk, finish, finishChunk, lampChunk, light, MAX_LAMPS } from './light'
+import { seatFit, seatForm, type RoomMood } from './roomMood'
 import { useScene } from './sceneStore'
+import { grainTexture } from './textures'
 
-const COLORS = {
-  occupied: new THREE.Color('#302931'),
-  blocked: new THREE.Color('#1c1718'),
-  selected: new THREE.Color('#ffbb42'),
-}
+const OCCUPIED = new THREE.Color('#2f2b32')
+const BLOCKED = new THREE.Color('#131115')
+const MINE = new THREE.Color('#ffeb9c')
 
-const WHITE = new THREE.Color('#ffffff')
-const KIND = Object.fromEntries(
-  Object.entries(SEAT_KINDS).map(([kind, info]) => {
-    const base = new THREE.Color(info.color)
-    const hover = kind === 'comum' ? new THREE.Color('#e0566a') : base.clone().lerp(WHITE, 0.28)
-    return [kind, { base, hover }]
-  }),
-) as Record<SeatKind, { base: THREE.Color; hover: THREE.Color }>
+const vertex = `
+  attribute vec3 aPart;
+  attribute vec2 aState;
+  varying vec3 vPos;
+  varying vec3 vFace;
+  varying vec3 vTint;
+  varying vec3 vFlux;
+  varying vec3 vFilm;
+  varying vec3 vPart;
+  varying vec2 vState;
+  varying vec2 vCloth;
+  varying float vLamp;
+  varying float vHouse;
+  ${filmChunk}
+  ${lampChunk}
 
-type Vec3 = [number, number, number]
-
-function part(source: THREE.BufferGeometry, tint: number, pos: Vec3, rotX = 0) {
-  const geo = source.index ? source.toNonIndexed() : source
-  if (rotX) geo.rotateX(rotX)
-  geo.translate(...pos)
-  const colors = new Float32Array(geo.attributes.position.count * 3).fill(tint)
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  return geo
-}
-
-function buildChair(width: number, heads: 1 | 2, podium: boolean, segments: number) {
-  const lean = 0.2
-  const y0 = podium ? 0.16 : 0
-  const arm = width * 0.46
-  const parts = [
-    part(new RoundedBoxGeometry(width, 0.24, 0.82, segments, 0.04), 0.28, [0, y0 + 0.12, 0]),
-    part(new RoundedBoxGeometry(width * 0.78, 0.2, 0.66, segments, 0.08), 1, [0, y0 + 0.34, -0.03]),
-    part(new RoundedBoxGeometry(width * 0.9, 0.96, 0.245, segments, 0.115), 1, [0, y0 + 0.8, 0.31], lean),
-    part(new RoundedBoxGeometry(width * 0.7, 0.54, 0.055, 1, 0.025), 0.78, [0, y0 + 0.85, 0.431], lean),
-    part(new RoundedBoxGeometry(width * 0.7, 0.55, 0.12, 1, 0.06), 1.08, [0, y0 + 0.84, 0.186], lean),
-    part(new RoundedBoxGeometry(width * 0.8, 0.018, 0.18, 1, 0.008), 0.42, [0, y0 + 1.16, 0.392], lean),
-    part(new RoundedBoxGeometry(width * 0.75, 0.2, 0.07, segments, 0.03), 0.85, [0, y0 + 0.27, -0.37]),
-    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, segments, 0.05), 0.4, [-arm, y0 + 0.55, 0]),
-    part(new RoundedBoxGeometry(0.13, 0.22, 0.8, segments, 0.05), 0.4, [arm, y0 + 0.55, 0]),
-    part(new THREE.CylinderGeometry(0.045, 0.04, 0.02, 14), 0.05, [-arm, y0 + 0.665, -0.27]),
-    part(new THREE.CylinderGeometry(0.045, 0.04, 0.02, 14), 0.05, [arm, y0 + 0.665, -0.27]),
-  ]
-  if (heads === 1) {
-    parts.push(part(new RoundedBoxGeometry(width * 0.8, 0.24, 0.235, segments, 0.085), 1.1, [0, y0 + 1.275, 0.395], lean))
-  } else {
-    for (const side of [-1, 1]) {
-      parts.push(part(new RoundedBoxGeometry(width * 0.34, 0.24, 0.235, segments, 0.06), 1.1, [side * width * 0.24, y0 + 1.275, 0.395], lean))
-    }
+  void main() {
+    vec4 world = instanceMatrix * vec4(position, 1.0);
+    vPos = world.xyz;
+    vFace = mat3(instanceMatrix) * normal;
+    vTint = instanceColor;
+    vPart = aPart;
+    vState = aState;
+    vCloth = uv;
+    vFlux = filmFlux(vPos);
+    vFilm = filmColor(vPos, vec3(0.0)) * uFilmLevel;
+    vLamp = lampLight(vPos, 0.95);
+    vHouse = 1.0 - 0.28 * smoothstep(0.35, 1.15, abs(vPos.x) / uFrame.x);
+    gl_Position = projectionMatrix * viewMatrix * world;
   }
-  if (podium) parts.push(part(new RoundedBoxGeometry(width + 0.18, 0.14, 0.98, 1, 0.03), 0.22, [0, 0.07, 0.02]))
-  const merged = mergeGeometries(parts)!
-  parts.forEach((p) => p.dispose())
-  const indexed = mergeVertices(merged)
-  merged.dispose()
-  return indexed
-}
+`
 
-function buildBay() {
-  const parts = [
-    part(new RoundedBoxGeometry(0.9, 0.05, 0.78, 1, 0.02), 0.34, [0, 0.04, 0]),
-    part(new RoundedBoxGeometry(0.07, 0.42, 0.07, 1, 0.02), 0.5, [-0.34, 0.24, 0.28]),
-    part(new RoundedBoxGeometry(0.07, 0.42, 0.07, 1, 0.02), 0.5, [0.34, 0.24, 0.28]),
-    part(new RoundedBoxGeometry(0.75, 0.05, 0.07, 1, 0.02), 0.55, [0, 0.44, 0.28]),
-  ]
-  const merged = mergeGeometries(parts)!
-  parts.forEach((p) => p.dispose())
-  const indexed = mergeVertices(merged)
-  merged.dispose()
-  return indexed
-}
+const fragment = `
+  uniform vec3 uFill;
+  uniform vec3 uHouse;
+  uniform vec3 uLampColor;
+  uniform sampler2D uGrain;
+  varying vec3 vPos;
+  varying vec3 vFace;
+  varying vec3 vTint;
+  varying vec3 vFlux;
+  varying vec3 vFilm;
+  varying vec3 vPart;
+  varying vec2 vState;
+  varying vec2 vCloth;
+  varying float vLamp;
+  varying float vHouse;
+  float received(vec3 flux, vec3 n) {
+    float l = length(flux);
+    return max((l * l + dot(flux, n)) / (l + 1.0), 0.0);
+  }
+  ${finishChunk}
 
-const HIT: Record<SeatForm, [number, number, number]> = {
-  poltrona: [0.86, 1.4, 0.9],
-  namoradeira: [1.4, 1.4, 0.95],
-  larga: [1.15, 1.4, 0.9],
-  cadeira: [0.95, 0.55, 0.85],
-  dbox: [0.9, 1.55, 0.95],
+  void main() {
+    vec3 n = normalize(vFace);
+    vec3 view = normalize(cameraPosition - vPos);
+    float cloth = step(vPart.x, 0.5);
+    float icon = step(1.5, vPart.x);
+    float weave = 0.62 + 0.42 * texture2D(uGrain, vCloth * 1.7).r + 0.34 * texture2D(uGrain, vCloth * 0.4 + 0.3).r;
+    vec3 base = mix(vec3(0.011, 0.01, 0.012), vTint, cloth);
+    base = mix(base, mix(vec3(0.9), vec3(0.01), vState.x), icon);
+    float up = max(n.y, 0.0);
+    float key = 0.3 + 0.75 * up * (0.4 + 0.6 * up);
+    float graze = 1.0 - clamp(dot(n, view), 0.0, 1.0);
+    float glance = graze * graze * graze;
+    float reach = length(vFlux);
+    float toward = smoothstep(-0.25, 0.8, dot(n, vFlux) / max(reach, 1e-4));
+
+    vec3 lit = uHouse * key * vHouse + uFill * 0.05;
+    lit += vFilm * received(vFlux, n) * 2.0;
+    lit += uLampColor * vLamp * (0.25 + 0.75 * up) * 0.9;
+    lit = mix(lit, vec3(0.94 + 0.4 * up), vState.x);
+    vec3 color = base * lit * mix(1.0, weave, cloth);
+    color = mix(color, vec3(1.0, 0.95, 0.72), vState.x * cloth * up * 0.4);
+    float nap = (1.0 - 0.7 * vState.y) * (1.0 - vState.x) * cloth;
+    color += vFilm * pow(smoothstep(0.5, 1.0, graze), 1.6) * toward * reach * 5.0 * (1.0 - 0.8 * uHouse.g) * nap;
+    color += mix(vTint, vec3(1.0), 0.2) * uHouse * vHouse * glance * 0.07 * nap;
+    float blur = fwidth(vPart.z);
+    float seam = (1.0 - smoothstep(0.0, 0.7 + blur, vPart.z)) / (1.0 + blur * 1.6);
+    gl_FragColor = vec4(shoulder(color * vPart.y * (1.0 - 0.72 * seam)), 1.0);
+    ${finish}
+  }
+`
+
+const shadowVertex = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv * 2.0 - 1.0;
+    gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0);
+  }
+`
+
+const shadowFragment = `
+  varying vec2 vUv;
+  void main() {
+    vec2 d = max(abs(vUv) - vec2(0.5, 0.52), 0.0) / vec2(0.5, 0.48);
+    gl_FragColor = vec4(0.0, 0.0, 0.0, 0.82 * pow(1.0 - min(length(d), 1.0), 1.6));
+  }
+`
+
+const beaconVertex = `
+  uniform vec4 uLamps[${MAX_LAMPS}];
+  varying vec3 vAt;
+  varying float vPower;
+  void main() {
+    vec4 lamp = uLamps[gl_InstanceID];
+    vAt = position;
+    vPower = lamp.w;
+    vec4 view = viewMatrix * vec4(lamp.xyz, 1.0);
+    vec4 torch = viewMatrix * vec4(lamp.xyz + vec3(0.5, 5.2, 0.4), 1.0);
+    float along = position.y * 0.5 + 0.5;
+    vec2 side = normalize(vec2(view.y - torch.y, torch.x - view.x));
+    vec4 halo = view + vec4(position.xy * 1.9, 0.0, 0.0);
+    vec4 beam = mix(view, torch, along) + vec4(side * position.x * mix(0.62, 0.07, along), 0.0, 0.0);
+    gl_Position = vPower > 0.0 ? projectionMatrix * mix(halo, beam, position.z) : vec4(2.0, 2.0, 2.0, 1.0);
+  }
+`
+
+const beaconFragment = `
+  varying vec3 vAt;
+  varying float vPower;
+  void main() {
+    float halo = pow(max(1.0 - length(vAt.xy), 0.0), 2.2) * 0.5;
+    float across = 1.0 - abs(vAt.x);
+    float beam = across * across * smoothstep(1.0, -0.7, vAt.y) * 0.2;
+    gl_FragColor = vec4(vec3(1.0, 0.89, 0.55) * mix(halo, beam, vAt.z) * vPower, 1.0);
+  }
+`
+
+function Beacons() {
+  const geometry = useMemo(() => {
+    const planes = [0, 1].map((kind) => new THREE.PlaneGeometry(2, 2).translate(0, 0, kind))
+    const merged = mergeGeometries(planes)!
+    planes.forEach((plane) => plane.dispose())
+    return merged
+  }, [])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  return (
+    <instancedMesh args={[geometry, undefined, MAX_LAMPS]} frustumCulled={false} renderOrder={2}>
+      <shaderMaterial vertexShader={beaconVertex} fragmentShader={beaconFragment} uniforms={{ uLamps: light.uLamps }} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+    </instancedMesh>
+  )
 }
 
 interface Props {
@@ -97,181 +167,173 @@ interface Props {
   onSeatClick?: (id: string) => void
 }
 
+const lighter = ({ r, g, b }: THREE.Color) => new THREE.Color(r * 1.25 + 0.05, g * 1.25 + 0.05, b * 1.25 + 0.05)
+
+function shapeOf(seat: SeatInfo, mood: RoomMood): ChairShape {
+  const form = seatForm(seat.kind, mood)
+  if (form === 'cadeira') return 'bay'
+  if (form === 'dbox') return 'motion'
+  if (form === 'larga') return 'wide'
+  if (form === 'poltrona') return 'single'
+  if (seat.pair) return seat.pair === 'start' ? 'left' : 'right'
+  return seat.kind === 'duplo' ? 'sofa' : 'lounge'
+}
+
 export function Seats({ occupied, blocked, selected, interactive, mood, onSeatClick }: Props) {
   const { seats } = useLayout()
   const coarse = seats.length > 250
-  const geometry = useMemo(() => ({
-    poltrona: buildChair(0.8, 1, false, coarse ? 1 : 2),
-    namoradeira: buildChair(1.32, 2, false, coarse ? 1 : 2),
-    larga: buildChair(1.08, 1, false, coarse ? 1 : 2),
-    cadeira: buildBay(),
-    dbox: buildChair(0.8, 1, true, coarse ? 1 : 2),
-  }), [coarse])
-  useEffect(() => () => Object.values(geometry).forEach((item) => item.dispose()), [geometry])
-  const material = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        vertexColors: true,
-        roughness: 0.68,
-        clearcoat: 0.1,
-        clearcoatRoughness: 0.45,
-        sheen: 0.19,
-        sheenRoughness: 0.55,
-        sheenColor: new THREE.Color('#ff8f80'),
-      }),
-    [],
-  )
-  const groups = useMemo(() => {
-    const map = new Map<SeatForm, typeof seats>()
-    for (const seat of seats) {
-      const form = seatForm(seat.kind, mood)
-      const list = map.get(form) ?? []
-      list.push(seat)
-      map.set(form, list)
-    }
-    return [...map]
-  }, [seats, mood])
-  return (
-    <group>
-      {groups.map(([form, list]) => (
-        <SeatCluster
-          key={form}
-          form={form}
-          seats={list}
-          geometry={geometry[form]}
-          material={material}
-          occupied={occupied}
-          blocked={blocked}
-          selected={selected}
-          interactive={interactive}
-          mood={mood}
-          onSeatClick={onSeatClick}
-        />
-      ))}
-    </group>
-  )
-}
+  const grain = useMemo(() => grainTexture(), [])
+  useEffect(() => () => grain.dispose(), [grain])
+  const material = useMemo(() => new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...light, uGrain: { value: grain } } }), [grain])
+  useEffect(() => () => material.dispose(), [material])
 
-function SeatCluster({ form, seats, geometry, material, occupied, blocked, selected, interactive, mood, onSeatClick }: {
-  form: SeatForm
-  seats: ReturnType<typeof useLayout>['seats']
-  geometry: THREE.BufferGeometry
-  material: THREE.Material
-  occupied: Set<string>
-  blocked: Set<string>
-  selected: string[]
-  interactive: boolean
-  mood: RoomMood
-  onSeatClick?: (id: string) => void
-}) {
-  const mesh = useRef<THREE.InstancedMesh>(null!)
-  const hitMesh = useRef<THREE.InstancedMesh>(null!)
-  const paints = useMemo(
-    () =>
-      seats.map((seat) => {
-        const fit = seatFit(seat.kind, mood)
-        const base = fit.color ? new THREE.Color(fit.color) : KIND[seat.kind].base.clone()
-        return { fit, base, hover: base.clone().lerp(WHITE, 0.28) }
-      }),
-    [seats, mood],
-  )
-  const colors = useMemo(() => paints.map((paint) => paint.base.clone()), [paints])
-  const lifts = useRef(new Float32Array(seats.length))
+  const { groups, places } = useMemo(() => {
+    const byShape = new Map<ChairShape, number[]>()
+    const list = seats.map((seat, i) => {
+      const shape = shapeOf(seat, mood)
+      const members = byShape.get(shape) ?? []
+      members.push(i)
+      byShape.set(shape, members)
+      const free = new THREE.Color(seatFit(seat.kind, mood).color ?? SEAT_KINDS[seat.kind].color)
+      return { shape, at: members.length - 1, free, hover: lighter(free), color: free.clone(), glow: 0, dull: 0, lift: 0 }
+    })
+    const sets = [...byShape].map(([shape, members]) => {
+      const geometry = buildChair(shape, coarse)
+      const state = new THREE.InstancedBufferAttribute(new Float32Array(members.length * 2), 2)
+      geometry.setAttribute('aState', state)
+      return { shape, geometry, state, count: members.length }
+    })
+    return { groups: sets, places: list }
+  }, [seats, mood, coarse])
+  useEffect(() => () => groups.forEach(({ geometry }) => geometry.dispose()), [groups])
+
+  const meshes = useRef(new Map<ChairShape, THREE.InstancedMesh>())
+  const hits = useRef<THREE.InstancedMesh>(null!)
+  const shadows = useRef<THREE.InstancedMesh>(null!)
   const dummy = useMemo(() => new THREE.Object3D(), [])
-  const selectedSet = useMemo(() => new Set(selected), [selected])
-  const setHovered = useScene((s) => s.setHovered)
-  const hoveredRef = useRef<string | null>(null)
-  useLayoutEffect(() => useScene.subscribe((s) => (hoveredRef.current = s.hovered)), [])
+  const chosen = useMemo(() => new Set(selected), [selected])
+  const hovered = useRef<string | null>(null)
+  useEffect(() => useScene.subscribe((s) => { hovered.current = s.hovered }), [])
 
   useLayoutEffect(() => {
-    lifts.current = new Float32Array(seats.length)
-    seats.forEach((s, i) => {
-      const fit = paints[i].fit
-      dummy.position.set(s.position[0], s.position[1] + fit.lift, s.position[2])
-      dummy.scale.set(fit.x, fit.y, fit.z)
+    dummy.scale.setScalar(1)
+    seats.forEach((seat, i) => {
+      const { shape, at, color, lift } = places[i]
+      const [x, y, z] = seat.position
+      const mesh = meshes.current.get(shape)!
+      dummy.position.set(x, y + lift, z)
       dummy.updateMatrix()
-      mesh.current.setMatrixAt(i, dummy.matrix)
-      dummy.position.y += (form === 'cadeira' ? 0.28 : 0.74) * fit.y
-      dummy.position.z += 0.06
+      mesh.setMatrixAt(at, dummy.matrix)
+      mesh.setColorAt(at, color)
+      const tall = shape === 'bay' ? 0.8 : 1.04
+      dummy.position.set(x, y + tall / 2, z + 0.05)
+      dummy.scale.set(1, tall, 1)
       dummy.updateMatrix()
-      hitMesh.current.setMatrixAt(i, dummy.matrix)
-      mesh.current.setColorAt(i, colors[i])
+      hits.current.setMatrixAt(i, dummy.matrix)
+      dummy.position.set(x, y + 0.006, z + 0.02)
+      dummy.scale.setScalar(1)
+      dummy.updateMatrix()
+      shadows.current.setMatrixAt(i, dummy.matrix)
     })
-    mesh.current.instanceMatrix.needsUpdate = true
-    hitMesh.current.instanceMatrix.needsUpdate = true
-    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
-    mesh.current.computeBoundingSphere()
-  }, [seats, colors, dummy, paints, form])
+    for (const mesh of [...meshes.current.values(), hits.current, shadows.current]) {
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
+    hits.current.computeBoundingSphere()
+  }, [seats, places, dummy])
 
   useFrame((_, dt) => {
     const k = 1 - Math.exp(-dt * 9)
-    let dirtyColor = false
-    let dirtyMatrix = false
-    const hovered = hoveredRef.current
-    const lift = lifts.current
-    for (let i = 0; i < seats.length; i++) {
-      const s = seats[i]
-      const isSel = selectedSet.has(s.id)
-      const isOcc = !isSel && occupied.has(s.id)
-      const isBlk = !isSel && !isOcc && blocked.has(s.id)
-      const isHov = interactive && hovered === s.id && !isOcc && !isBlk
-      const paint = paints[i]
-      const target = isSel ? COLORS.selected : isOcc ? COLORS.occupied : isBlk ? COLORS.blocked : isHov ? paint.hover : paint.base
-      const c = colors[i]
-      if (Math.abs(c.r - target.r) + Math.abs(c.g - target.g) + Math.abs(c.b - target.b) > 0.002) {
-        c.lerp(target, k)
-        mesh.current.setColorAt(i, c)
-        dirtyColor = true
+    const dirty = new Set<THREE.InstancedMesh>()
+    const { mode } = useScene.getState()
+    const lit = mode === 'overview' || mode === 'intro' ? 1 : 0
+    let lamps = 0
+    seats.forEach((seat, i) => {
+      const place = places[i]
+      const mine = chosen.has(seat.id)
+      const taken = !mine && occupied.has(seat.id)
+      const shut = !mine && !taken && blocked.has(seat.id)
+      const hover = interactive && hovered.current === seat.id && !taken && !shut
+      const target = mine ? MINE : taken ? OCCUPIED : shut ? BLOCKED : hover ? place.hover : place.free
+      const mesh = meshes.current.get(place.shape)!
+      const { color } = place
+      if (Math.abs(color.r - target.r) + Math.abs(color.g - target.g) + Math.abs(color.b - target.b) > 0.002) {
+        mesh.setColorAt(place.at, color.lerp(target, k))
+        dirty.add(mesh)
       }
-      const tl = isSel ? 0.05 : isHov ? 0.03 : 0
-      if (Math.abs(lift[i] - tl) > 0.0005) {
-        lift[i] += (tl - lift[i]) * k
-        const fit = paint.fit
-        const grown = 1 + lift[i] * 0.6
-        dummy.position.set(s.position[0], s.position[1] + fit.lift + lift[i], s.position[2])
-        dummy.scale.set(fit.x * grown, fit.y * grown, fit.z)
+      const dull = taken || shut ? 1 : 0
+      if (Math.abs(place.glow - Number(mine)) + Math.abs(place.dull - dull) > 0.002) {
+        place.glow += (Number(mine) - place.glow) * k
+        place.dull += (dull - place.dull) * k
+        const state = mesh.geometry.attributes.aState as THREE.InstancedBufferAttribute
+        state.setXY(place.at, place.glow, place.dull)
+        state.needsUpdate = true
+      }
+      const lift = mine ? 0.04 : hover ? 0.03 : 0
+      if (Math.abs(place.lift - lift) > 0.0005) {
+        place.lift += (lift - place.lift) * k
+        dummy.position.set(seat.position[0], seat.position[1] + place.lift, seat.position[2])
         dummy.updateMatrix()
-        mesh.current.setMatrixAt(i, dummy.matrix)
-        dirtyMatrix = true
+        mesh.setMatrixAt(place.at, dummy.matrix)
+        mesh.instanceMatrix.needsUpdate = true
       }
-    }
-    if (dirtyColor && mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
-    if (dirtyMatrix) mesh.current.instanceMatrix.needsUpdate = true
+      if (place.glow > 0.01 && lamps < MAX_LAMPS) {
+        light.uLamps.value[lamps++].set(seat.position[0], seat.position[1] + 0.55, seat.position[2], place.glow * lit)
+      }
+    })
+    for (let i = lamps; i < MAX_LAMPS; i++) light.uLamps.value[i].w = 0
+    dirty.forEach((mesh) => { mesh.instanceColor!.needsUpdate = true })
   })
 
   const seatAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => (e.instanceId === undefined ? null : seats[e.instanceId] ?? null)
-  const unavailable = (id: string) => occupied.has(id) || blocked.has(id)
-  const [hx, hy, hz] = HIT[form]
+  const active = () => interactive && useScene.getState().mode === 'overview'
 
   return (
     <group>
-      <instancedMesh ref={mesh} args={[geometry, material, seats.length]} frustumCulled={false} />
+      {groups.map(({ shape, geometry, count }) => (
+        <instancedMesh
+          key={`${shape}${count}`}
+          ref={(mesh) => {
+            if (!mesh) return
+            meshes.current.set(shape, mesh)
+            return () => { meshes.current.delete(shape) }
+          }}
+          args={[geometry, material, count]}
+          frustumCulled={false}
+        />
+      ))}
+      <instancedMesh ref={shadows} args={[undefined, undefined, seats.length]} frustumCulled={false} renderOrder={1}>
+        <planeGeometry args={[1.5, 1.36]} onUpdate={(geometry) => { if (geometry.attributes.normal.getZ(0) > 0.5) geometry.rotateX(-Math.PI / 2) }} />
+        <shaderMaterial vertexShader={shadowVertex} fragmentShader={shadowFragment} transparent depthWrite={false} />
+      </instancedMesh>
+      <Beacons />
       <instancedMesh
-        ref={hitMesh}
+        ref={hits}
         args={[undefined, undefined, seats.length]}
-        visible={interactive}
+        visible={false}
         onPointerMove={(e) => {
-          if (!interactive || useScene.getState().mode !== 'overview') return
+          if (!active()) return
           e.stopPropagation()
-          const s = seatAt(e)
-          if (s && hoveredRef.current !== s.id) setHovered(s.id)
-          document.body.style.cursor = s && (!unavailable(s.id) || useScene.getState().preview) ? 'pointer' : 'not-allowed'
+          const seat = seatAt(e)
+          const { hovered: current, setHovered, preview } = useScene.getState()
+          if (seat && current !== seat.id) setHovered(seat.id)
+          document.body.style.cursor = seat && (preview || (!occupied.has(seat.id) && !blocked.has(seat.id))) ? 'pointer' : 'not-allowed'
         }}
         onPointerOut={() => {
-          setHovered(null)
+          useScene.getState().setHovered(null)
           document.body.style.cursor = ''
         }}
         onClick={(e) => {
-          if (!interactive || useScene.getState().mode !== 'overview') return
+          if (!active()) return
           e.stopPropagation()
           if (e.delta > 6) return
-          const s = seatAt(e)
+          const seat = seatAt(e)
           document.body.style.cursor = ''
-          if (s) onSeatClick?.(s.id)
+          if (seat) onSeatClick?.(seat.id)
         }}
       >
-        <boxGeometry args={[hx, hy, hz]} />
-        <meshBasicMaterial colorWrite={false} depthWrite={false} />
+        <boxGeometry args={[0.92, 1, 1]} />
+        <meshBasicMaterial />
       </instancedMesh>
     </group>
   )

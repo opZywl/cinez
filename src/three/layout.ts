@@ -28,20 +28,20 @@ export interface Layout {
   rowDepth: number
   rowRise: number
   firstRowZ: number
-  aisles: { x: number; half: number }[]
+  aisles: { x: number; half: number; lines: Set<number> }[]
   room: { halfWidth: number; front: number; back: number; height: number }
   screen: { width: number; height: number; y: number; z: number }
   scale: number
-  sconces: number[]
-  wash: number[]
 }
 
 const SEAT_GAP = 0.95
 const ROW_DEPTH = 1.4
 const ROW_RISE = 0.42
-const FRONT = -1
+const FRONT = -1.6
 const SCREEN_Z = -0.9
 const SCREEN_RATIO = 13 / 5.44
+const SCREEN_SHARE = 0.885
+const SCREEN_SILL = 1.7
 
 export const rowZ = (layout: Layout, line: number) => layout.firstRowZ + line * layout.rowDepth
 export const rowY = (layout: Layout, line: number) => line * layout.rowRise
@@ -51,11 +51,13 @@ export function floorAt(layout: Layout, z: number) {
   return Math.max(0, Math.min(layout.lines - 1, i)) * layout.rowRise
 }
 
-function sconcesFor(firstRowZ: number, back: number) {
-  const list: number[] = []
-  for (let z = firstRowZ - 1.1; z < back - 3.5; z += 4) list.push(z)
-  return list
+function screenFor(halfWidth: number): Layout['screen'] {
+  const width = halfWidth * 2 * SCREEN_SHARE
+  const height = width / SCREEN_RATIO
+  return { width, height, y: SCREEN_SILL + height / 2, z: SCREEN_Z }
 }
+
+const ceilingFor = (screen: Layout['screen'], lines: number) => Math.max(screen.y + screen.height / 2 + 1.7, (lines - 1) * ROW_RISE + 4.8)
 
 const finish = (layout: Omit<Layout, 'byId'>): Layout => ({ ...layout, byId: new Map(layout.seats.map((s) => [s.id, s])) })
 
@@ -71,7 +73,8 @@ function demoSeatX(n: number) {
 }
 
 export const DEMO_LAYOUT: Layout = (() => {
-  const firstRowZ = 6.5
+  const firstRowZ = 6.4
+  const screen = screenFor(8)
   const back = firstRowZ + DEMO_ROWS.length * ROW_DEPTH + 0.8
   const seats: SeatInfo[] = DEMO_ROWS.flatMap((row, r) =>
     Array.from({ length: DEMO_PER_ROW }, (_, n) => ({
@@ -94,12 +97,10 @@ export const DEMO_LAYOUT: Layout = (() => {
     rowDepth: ROW_DEPTH,
     rowRise: ROW_RISE,
     firstRowZ,
-    aisles: [{ x: 0, half: DEMO_AISLE }],
-    room: { halfWidth: 8, front: FRONT, back, height: 11 },
-    screen: { width: 13, height: 5.44, y: 4.7, z: SCREEN_Z },
+    aisles: [{ x: 0, half: DEMO_AISLE, lines: new Set(DEMO_ROWS.keys()) }],
+    room: { halfWidth: 8, front: FRONT, back, height: ceilingFor(screen, DEMO_ROWS.length) },
+    screen,
     scale: 1,
-    sconces: sconcesFor(firstRowZ, back),
-    wash: [2, 10, 17],
   })
 })()
 
@@ -110,13 +111,21 @@ function hash(text: string) {
 }
 
 function aislesOf(map: MapaAssentos, center: number) {
-  const used = new Set(map.seats.map((s) => s.col))
+  const rows = new Map<number, Set<number>>()
+  for (const seat of map.seats) rows.set(seat.line, (rows.get(seat.line) ?? new Set()).add(seat.col))
+  const filled = [...rows.values()]
+  const inside = (cols: Set<number>, c: number) => c > Math.min(...cols) && c < Math.max(...cols)
+  const open = Array.from({ length: map.cols }, (_, c) => filled.filter((cols) => !cols.has(c) && inside(cols, c)).length > filled.length * 0.45)
   const aisles: Layout['aisles'] = []
   for (let c = 0; c < map.cols; c++) {
-    if (used.has(c)) continue
+    if (!open[c]) continue
     let end = c
-    while (end + 1 < map.cols && !used.has(end + 1)) end++
-    aisles.push({ x: ((c + end) / 2 - center) * SEAT_GAP, half: ((end - c + 1) * SEAT_GAP) / 2 })
+    while (open[end + 1]) end++
+    const lines = new Set(Array.from({ length: map.lines }, (_, line) => line).filter((line) => {
+      const cols = rows.get(line)
+      return !cols || !Array.from({ length: end - c + 1 }, (_, i) => c + i).some((col) => cols.has(col))
+    }))
+    aisles.push({ x: ((c + end) / 2 - center) * SEAT_GAP, half: Math.min(0.8, ((end - c + 1) * SEAT_GAP) / 2), lines })
     c = end
   }
   return aisles
@@ -127,14 +136,10 @@ function buildLayout(map: MapaAssentos, key: string): Layout {
   const xs = map.seats.map((s) => (s.col - center) * SEAT_GAP)
   const reach = Math.max(0, ...xs.map(Math.abs)) + SEAT_GAP / 2
   const halfWidth = Math.max(8, reach + 1.45)
-  const width = (halfWidth * 2 * 13) / 16
-  const height = width / SCREEN_RATIO
-  const screen = { width, height, y: 1.98 + height / 2, z: SCREEN_Z }
-  const firstRowZ = Math.max(6.5, width / 2)
+  const screen = screenFor(halfWidth)
+  const firstRowZ = Math.max(6.4, screen.width * 0.44)
   const lines = Math.max(1, map.lines)
   const back = firstRowZ + lines * ROW_DEPTH + 0.8
-  const length = back - FRONT
-  const washCount = Math.max(3, Math.round(length / 8))
   const seats: SeatInfo[] = map.seats.map((s, index) => ({
     id: s.id,
     row: s.row,
@@ -157,16 +162,9 @@ function buildLayout(map: MapaAssentos, key: string): Layout {
     rowRise: ROW_RISE,
     firstRowZ,
     aisles: aislesOf(map, center),
-    room: {
-      halfWidth,
-      front: FRONT,
-      back,
-      height: Math.max(11, screen.y + height / 2 + 3.58, (lines - 1) * ROW_RISE + 7.2),
-    },
+    room: { halfWidth, front: FRONT, back, height: ceilingFor(screen, lines) },
     screen,
-    scale: Math.max(halfWidth / 8, length / 22.3),
-    sconces: sconcesFor(firstRowZ, back),
-    wash: Array.from({ length: washCount }, (_, i) => FRONT + 3 + (i * (length - 7.3)) / (washCount - 1)),
+    scale: Math.max(halfWidth / 8, (back - FRONT) / 22.8),
   })
 }
 
