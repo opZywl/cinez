@@ -74,7 +74,7 @@ it('mantém meias dentro da seleção e soma os produtos', async () => {
 it('exporta em UTC, dobra linhas UTF-8 e omite dados privados ao compartilhar', () => {
   const ticket = {
     filmTitle: 'Ação, aventura; ' + 'á'.repeat(80), date: '2026-12-14', time: '23:30', duration: 105,
-    code: 'GC-TESTE', filmId: '1', sessionId: '2', seats: ['F5', 'F6'], total: 20, room: 1,
+    code: 'CZ-TESTE', filmId: '1', sessionId: '2', seats: ['F5', 'F6'], total: 20, room: 1,
     purchasedAt: '2026-12-14T10:00:00Z', owner: 'demo@example.org',
   }
   const ics = calendar(ticket)

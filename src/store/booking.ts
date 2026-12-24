@@ -65,7 +65,7 @@ export const useBooking = create<BookingState>()(
       },
 
       confirm: () => {
-        const code = 'GC-' + Math.random().toString(36).slice(2, 8).toUpperCase()
+        const code = 'CZ-' + Math.random().toString(36).slice(2, 8).toUpperCase()
         set({ bookingCode: code })
         return code
       },
