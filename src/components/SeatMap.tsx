@@ -62,9 +62,10 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
   const roomy = !!area && area.w >= 900
   const screen = area ? Math.round(Math.max(40, Math.min(124, area.h * (roomy ? 0.18 : 0.13)))) : 0
   const fit = area ? Math.min(byWidth, (area.h - screen - (roomy ? 62 : 158)) / (lines * 1.14)) : 24
-  const seat = Math.round(Math.max(numbers ? 24 : 10, Math.min(40, fit)) * ZOOMS[level] * 10) / 10
+  const seat = Math.round(Math.max(numbers ? 20 : 10, Math.min(40, fit)) * ZOOMS[level] * 10) / 10
   const gap = Math.round(seat * 0.14 * 10) / 10
   const label = Math.max(16, seat * 1.15)
+  const pinned = !!area && 2 * label + cols * seat + (cols + 1) * gap + 32 > area.w
 
   useLayoutEffect(() => {
     const el = box.current
@@ -102,8 +103,8 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#0b090c]">
       {still && <img src={still} alt="" className="map-spill" />}
-      <div ref={box} className="thin-scrollbar absolute inset-0 overflow-auto overscroll-contain">
-        <div className="flex min-h-full w-max min-w-full px-4 pt-16 pb-18 min-[900px]:py-4">
+      <div ref={box} className="thin-scrollbar absolute inset-0 isolate overflow-auto overscroll-contain">
+        <div className={`flex min-h-full w-max min-w-full px-4 ${roomy && !level ? 'py-4' : 'pt-16 pb-20'}`}>
           {area && (
             <div
               className="m-auto grid"
@@ -116,10 +117,11 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
               <div className="map-screen" style={{ gridColumn: '1 / -1', gridRow: 1, height: screen }} aria-hidden>
                 {still ? <img src={still} alt="" className="map-still" /> : <span className="map-still headline">Tela</span>}
               </div>
+              {pinned && <><span className="map-gutter left-0" style={{ gridColumn: 1 }} /><span className="map-gutter right-0" style={{ gridColumn: cols + 2 }} /></>}
               {layout.rows.map((r) => (
                 <Fragment key={r.line}>
-                  <RowLabel text={r.label} size={seat} style={{ gridColumn: 1, gridRow: r.line + 2 }} />
-                  <RowLabel text={r.label} size={seat} style={{ gridColumn: cols + 2, gridRow: r.line + 2 }} />
+                  <RowLabel text={r.label} size={seat} pinned={pinned} style={{ gridColumn: 1, gridRow: r.line + 2, left: 0 }} />
+                  <RowLabel text={r.label} size={seat} pinned={pinned} style={{ gridColumn: cols + 2, gridRow: r.line + 2, right: 0 }} />
                 </Fragment>
               ))}
               {layout.seats.map((s) => (
@@ -129,6 +131,7 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
           )}
         </div>
       </div>
+      {(!roomy || level > 0) && <div className="map-fade" />}
       <button type="button" className={`${toolClass} absolute top-3 right-3 sm:right-8`} aria-pressed={numbers} onClick={() => { zoomTo(level); setNumbers(!numbers) }}>
         <Hash size={16} />Numeração
       </button>
@@ -141,9 +144,9 @@ export function SeatMap({ layout, occupied, blocked, selected, mood = roomMood()
   )
 }
 
-function RowLabel({ text, size, style }: { text: string; size: number; style: CSSProperties }) {
+function RowLabel({ text, size, pinned, style }: { text: string; size: number; pinned: boolean; style: CSSProperties }) {
   return (
-    <span aria-hidden className="clock grid place-items-center text-muted" style={{ ...style, fontSize: Math.max(12, Math.min(20, size * 0.56)) }}>
+    <span aria-hidden className={`clock grid place-items-center text-muted ${pinned ? 'sticky z-3' : ''}`} style={{ ...style, fontSize: Math.max(12, Math.min(20, size * 0.56)) }}>
       {text}
     </span>
   )
@@ -159,7 +162,7 @@ function SeatButton({ seat, state, size, gap, numbers, mood, onSelect }: { seat:
     gridRow: seat.line + 2,
     marginRight: seat.pair === 'start' ? -gap : undefined,
     width: seat.pair === 'start' ? size + gap : undefined,
-    fontSize: Math.min(20, size * (seat.number.length > 2 ? 0.38 : 0.5)),
+    fontSize: Math.min(20, size * (seat.number.length > 2 ? 0.4 : 0.52)),
     color: state === 'mine' ? MINE : state === 'free' ? seatFit(seat.kind, mood).color ?? SEAT_KINDS[seat.kind].color : OCCUPIED,
   } as CSSProperties
   let content = null
