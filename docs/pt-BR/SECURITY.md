@@ -24,8 +24,8 @@ Teste na sua própria cópia, com o `abrir.cmd` ou o `pnpm dev`. Não rode varre
 | `api/ingresso.ts` | Só aceita GET e ids numéricos. Chama dois endereços fixos do Ingresso.com, sem credenciais | Fazer a função chamar outro endereço ou devolver algo que rode na página |
 | `api/tmdb.ts` | Só aceita GET e só chama o TMDB. O token entra no servidor | Ler o `TMDB_TOKEN` ou mandar o token para outro endereço |
 | `api/img.ts` | Só redireciona para imagens do TMDB | Redirecionar para outro site |
-| Service worker | Só existe na versão final. Guarda os arquivos que as páginas do ingresso usam, nunca as respostas de `api/` | Fazer ele guardar ou entregar um arquivo adulterado |
-| Dados no navegador | Nome, e-mail, ingressos de demonstração e cinema no `localStorage`. A compra que não terminou no `sessionStorage` | Outro site ou um link ler ou mudar esses dados |
+| Service worker | Só existe na versão final. Guarda os arquivos que as páginas do ingresso usam, nunca as respostas de `api/` | Fazer com que ele guarde ou entregue um arquivo adulterado |
+| Dados no navegador | Nome, e-mail, ingressos de demonstração e cinema no `localStorage`. A compra em andamento, no `sessionStorage` | Outro site ou um link ler ou mudar esses dados |
 
 Uma chave que vá parar no código, no histórico do git ou nos arquivos publicados também está no escopo.
 
