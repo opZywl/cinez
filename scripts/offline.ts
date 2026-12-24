@@ -2,12 +2,14 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Plugin } from 'vite'
 
+const STATIC = ['manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png']
+
 export const offlineTickets: Plugin = {
   name: 'offline-tickets',
   apply: 'build',
   enforce: 'post',
   generateBundle(_, bundle) {
-    const paths = new Set(['index.html', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png'])
+    const paths = new Set(['index.html', ...STATIC])
     function collect(name: string) {
       if (paths.has(name)) return
       paths.add(name)
@@ -20,7 +22,9 @@ export const offlineTickets: Plugin = {
     }
     const template = readFileSync('scripts/tickets-sw.js', 'utf8')
     const assets = JSON.stringify([...paths].sort())
-    const version = createHash('sha256').update(template).update(assets).update(readFileSync('index.html')).digest('hex').slice(0, 16)
+    const hash = createHash('sha256').update(template).update(assets).update(readFileSync('index.html'))
+    STATIC.forEach((name) => hash.update(readFileSync(`public/${name}`)))
+    const version = hash.digest('hex').slice(0, 16)
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: template.replace('__VERSION__', version).replace('__ASSETS__', assets) })
   },
 }

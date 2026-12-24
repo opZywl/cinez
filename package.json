@@ -27,7 +27,8 @@
     "test:e2e": "playwright test --grep-invert @real",
     "test:real": "playwright test --grep @real",
     "typecheck": "tsc -b && tsc -p tsconfig.tests.json",
-    "optimize:images": "node scripts/to-webp.mjs"
+    "optimize:images": "node scripts/to-webp.mjs",
+    "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
     "@fontsource-variable/special-gothic": "^5.3.1",
