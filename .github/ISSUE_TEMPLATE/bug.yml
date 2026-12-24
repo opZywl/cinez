@@ -1,0 +1,75 @@
+name: Report a bug
+description: Something does not work as it should. / Algo não funciona como deveria.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The more details, the faster it gets fixed.
+        You can write in English or Portuguese. / Pode escrever em português.
+
+        Cinez is a demonstration: it does not sell tickets or hold seats. For a ticket you really bought, talk to [Ingresso.com](https://atendimento.ingresso.com).
+        O Cinez é uma demonstração: não vende ingresso nem reserva lugar. Para um ingresso que você comprou de verdade, fale com o [Ingresso.com](https://atendimento.ingresso.com).
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen? / Onde aconteceu?
+      options:
+        - Films, theaters and sessions / Filmes, cinemas e sessões
+        - 3D room / Sala 3D
+        - Seat map / Mapa de poltronas
+        - Snack bar, payment or ticket / Bomboniere, pagamento ou ingresso
+        - Install or launcher (abrir.cmd) / Instalação ou abertura (abrir.cmd)
+        - Other / Outro
+    validations:
+      required: true
+  - type: dropdown
+    id: version
+    attributes:
+      label: Which version? / Qual versão?
+      options:
+        - cinez-yzy.vercel.app
+        - opzywl.github.io/cinez
+        - On my computer / No meu computador
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened? / O que aconteceu?
+      description: Describe the problem and the error message, if one shows up. / Descreva o problema e a mensagem de erro, se aparecer.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce / Como reproduzir
+      placeholder: |
+        1. Opened the page of ...
+        2. Chose the session of ...
+        3. Clicked ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / O que você esperava?
+  - type: input
+    id: address
+    attributes:
+      label: Page address / Endereço da página
+      description: It tells which session has the problem. / Ele mostra qual sessão tem o problema.
+      placeholder: https://cinez-yzy.vercel.app/compra/ig-12345678/assentos
+  - type: input
+    id: device
+    attributes:
+      label: Device, browser and graphics card / Aparelho, navegador e placa de vídeo
+      placeholder: Windows 11, Chrome, Intel Iris Xe
+  - type: textarea
+    id: logs
+    attributes:
+      label: Errors / Erros
+      description: |
+        Paste what the browser console shows (F12). If the problem is on your computer, paste the end of abrir.log too. The log shows your user name and folders: remove what you don't want to publish, and never paste your TMDB_TOKEN.
+        Cole o que aparece no console do navegador (F12). Se o problema for no seu computador, cole também o fim do abrir.log. Ele mostra o seu nome de usuário e as suas pastas: apague o que não quiser publicar e nunca cole o seu TMDB_TOKEN.
+      render: shell

@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/opZywl/cinez/security/advisories/new
+    about: Security flaws are handled privately. Do not open a public issue. / Falhas de segurança são tratadas em privado.
+  - name: Troubleshooting
+    url: https://github.com/opZywl/cinez/blob/main/README.md#troubleshooting
+    about: The schedule doesn't load, the 3D room is slow and other common cases.
+  - name: Resolução de problemas
+    url: https://github.com/opZywl/cinez/blob/main/README.pt-BR.md#resolu%C3%A7%C3%A3o-de-problemas
+    about: A programação não carrega, a sala 3D está lenta e outros casos comuns.
+  - name: Ingresso.com
+    url: https://atendimento.ingresso.com
+    about: Help with a ticket you really bought. Cinez only simulates the purchase. / Ajuda com um ingresso que você comprou de verdade. O Cinez só simula a compra.
