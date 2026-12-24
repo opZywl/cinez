@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv, type Connect, type Plugin, type ProxyOptions } from 'vite'
 import ingresso from './api/ingresso.ts'
+import { preloadFonts } from './scripts/fonts.ts'
 import { offlineTickets } from './scripts/offline.ts'
 
 const serveIngresso: Connect.NextHandleFunction = (req, res, next) => {
@@ -45,7 +46,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: process.env.BASE_PATH || '/',
-    plugins: [react(), tailwindcss(), ingressoApi, offlineTickets],
+    plugins: [react(), tailwindcss(), ingressoApi, preloadFonts, offlineTickets],
     server: { proxy },
     preview: { proxy },
     build: { chunkSizeWarningLimit: 1100 },
