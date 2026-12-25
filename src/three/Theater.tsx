@@ -10,13 +10,14 @@ import type { Insets } from './framing'
 import { Lights } from './Lights'
 import { Room } from './Room'
 import { Screen } from './Screen'
-import { frameBox, frameUsable } from './screenFrame'
+import { frameUsable } from './screenFrame'
 import { useScreenPortal } from './screenPortal'
 import { SeatLabels } from './SeatLabels'
 import { Seats } from './Seats'
 import { DEMO_LAYOUT, LayoutContext, useLayout, type Layout } from './layout'
 import { roomMood, type RoomMood } from './roomMood'
 import { useScene } from './sceneStore'
+import { TrailerFrame } from './TrailerFrame'
 
 interface Props {
   layout?: Layout
@@ -85,19 +86,9 @@ function SeatedTrailer({ trailer }: { trailer: string }) {
   const points = useScreenPortal((s) => s.points)
   const [on, setOn] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   if (!points || !frameUsable(points, window.innerWidth, window.innerHeight)) return null
-  const { left, top, width, height, clip } = frameBox(points)
   return (
     <>
-      {on && createPortal(
-        <iframe
-          title="Trailer na tela"
-          src={`https://www.youtube-nocookie.com/embed/${trailer}?autoplay=1&mute=1&rel=0&modestbranding=1&playsinline=1`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          className="fixed z-30 border-0"
-          style={{ left, top, width, height, clipPath: clip }}
-        />,
-        document.body,
-      )}
+      {on && createPortal(<TrailerFrame key={trailer} trailer={trailer} points={points} />, document.body)}
       <button type="button" onClick={() => setOn(!on)} className={`${toolClass} absolute! top-3 right-3 sm:right-8`}>
         {on ? <><X size={17} />Fechar trailer</> : <><Play size={15} fill="currentColor" />Assistir ao trailer</>}
       </button>
