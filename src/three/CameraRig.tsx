@@ -16,6 +16,8 @@ function introShot({ pos, target, fov }: Shot): Shot {
   return { pos: [back(0), back(1), back(2)], target, fov }
 }
 
+const rigAt = ({ pos, target, fov }: Shot) => ({ pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target), lens: { fov } })
+
 export function CameraRig({ insets }: { insets: Insets }) {
   const layout = useLayout()
   const width = useThree((s) => s.size.width)
@@ -36,11 +38,8 @@ export function CameraRig({ insets }: { insets: Insets }) {
     return seat ? seatShots(layout, seat, aspect) : null
   }, [layout, focusSeat, aspect])
 
-  const rig = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; lens: { fov: number } }>(null!)
-  if (!rig.current) {
-    const start = introShot(overview)
-    rig.current = { pos: new THREE.Vector3(...start.pos), target: new THREE.Vector3(...start.target), lens: { fov: start.fov } }
-  }
+  const rig = useRef<ReturnType<typeof rigAt>>(null!)
+  rig.current ??= rigAt(introShot(overview))
   const look = useRef({ yaw: 0, pitch: 0, tYaw: 0, tPitch: 0, zoom: 1, tZoom: 1 })
   const calm = useMemo(() => reduceMotion(), [])
 

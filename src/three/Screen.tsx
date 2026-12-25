@@ -86,7 +86,7 @@ export function Screen({ palette, caption, image }: Props) {
   useEffect(() => () => useScreenPortal.getState().setPoints(null), [])
 
   useEffect(() => {
-    const { uImage, uCover, uCard } = material.uniforms
+    const { uImage, uCover, uCard } = screen.current.material.uniforms
     const fallback = () => {
       uCard.value = 1
       showFilm(filmFromPalette(palette))

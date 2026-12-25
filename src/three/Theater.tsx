@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Canvas, useThree } from '@react-three/fiber'
 import { AdaptiveDpr, Html, PerformanceMonitor } from '@react-three/drei'
+import { Play, X } from 'lucide-react'
+import { toolClass } from '../components/buttonClass'
 import { seatKindLabel } from '../data/seats'
 import { CameraRig } from './CameraRig'
 import type { Insets } from './framing'
@@ -51,7 +53,7 @@ export default function Theater({ layout = DEMO_LAYOUT, occupied, blocked = NONE
       className="touch-none"
     >
       <LayoutContext value={layout}>
-        <color attach="background" args={['#0f0d10']} />
+        <color attach="background" args={['#0b090c']} />
         <PerformanceMonitor onDecline={() => setDpr(Math.min(1, maxDpr))} onIncline={() => setDpr(maxDpr)} />
         <AdaptiveDpr pixelated={false} />
 
@@ -83,29 +85,23 @@ function SeatedTrailer({ trailer }: { trailer: string }) {
   const points = useScreenPortal((s) => s.points)
   const [on, setOn] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   if (!points || !frameUsable(points, window.innerWidth, window.innerHeight)) return null
-  const box = frameBox(points)
-  return createPortal(
-    <div className="pointer-events-none fixed z-30" style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
-      {on ? (
+  const { left, top, width, height, clip } = frameBox(points)
+  return (
+    <>
+      {on && createPortal(
         <iframe
           title="Trailer na tela"
           src={`https://www.youtube-nocookie.com/embed/${trailer}?autoplay=1&mute=1&rel=0&modestbranding=1&playsinline=1`}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          className="pointer-events-auto size-full border-0"
-          style={{ clipPath: box.clip }}
-        />
-      ) : (
-        <button type="button" onClick={() => setOn(true)} className="pointer-events-auto absolute top-1/2 left-1/2 h-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/75 px-4 text-sm text-white">
-          Assistir ao trailer
-        </button>
+          className="fixed z-30 border-0"
+          style={{ left, top, width, height, clipPath: clip }}
+        />,
+        document.body,
       )}
-      {on && (
-        <button type="button" onClick={() => setOn(false)} className="pointer-events-auto fixed top-20 right-3 z-40 rounded-full border border-white/20 bg-black/80 px-3 py-1.5 text-xs text-white">
-          Fechar trailer
-        </button>
-      )}
-    </div>,
-    document.body,
+      <button type="button" onClick={() => setOn(!on)} className={`${toolClass} absolute! top-3 right-3 sm:right-8`}>
+        {on ? <><X size={17} />Fechar trailer</> : <><Play size={15} fill="currentColor" />Assistir ao trailer</>}
+      </button>
+    </>
   )
 }
 
@@ -125,11 +121,10 @@ function HoverLabel({ occupied, blocked, selected }: { occupied: Set<string>; bl
       style={{ pointerEvents: 'none' }}
       zIndexRange={[20, 0]}
     >
-      <div className="glass whitespace-nowrap rounded-2xl border border-line px-3 py-1.5 text-xs font-medium text-fg shadow-xl">
-        Fila {seat.row} · {seat.number}
-        <span className={status === 'Ocupada' || status === 'Bloqueada' ? 'text-muted' : 'text-accent'}> — {status}</span>
-        {kind && <span className="block text-center text-[0.68rem] text-sky-200/80">{kind}</span>}
-        {preview && <span className="block text-center text-[0.68rem] text-white/60">Clique para ver da poltrona</span>}
+      <div className="rounded-control bg-white px-3 py-2 text-center text-sm leading-snug font-semibold whitespace-nowrap text-carbon shadow-[0_12px_28px_-8px_rgb(0_0_0/.75)]">
+        <span className="clock mr-2 align-[-.14em] text-[1.6rem]">{seat.id}</span>{status}
+        {kind && <span className="block font-normal">{kind}</span>}
+        {preview && <span className="block font-normal">Clique para ver a tela daqui</span>}
       </div>
     </Html>
   )
