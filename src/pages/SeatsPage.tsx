@@ -436,7 +436,7 @@ function FocusTicket({ seat, room, mine, onBack, onToggle }: { seat: SeatInfo; r
         <p className="headline truncate pb-0.5 text-[1.7rem] text-nowrap! sm:text-[2rem]">Fila {seat.row}, poltrona {seat.number}</p>
         <p className="mt-0.5 truncate text-sm text-muted">{[seatKindLabel(seat), status].filter(Boolean).join(', ')}</p>
       </div>
-      <Button variant="quiet" className="max-sm:px-3.5" onClick={onBack}>Voltar<span className="max-sm:hidden">à sala</span></Button>
+      <Button variant="quiet" className="max-sm:px-3.5" onClick={onBack}><span>Voltar<span className="max-sm:hidden"> à sala</span></span></Button>
     </TicketBar>
   )
 }
