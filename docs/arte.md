@@ -1,10 +1,37 @@
 # Arte do Cinez
 
-A ferramenta integrada de geração de imagens criou os seis cartazes da programação fictícia, o fundo da página inicial e a foto da bomboniere. Os arquivos em WebP ficam em `public/cartazes/`, `public/sala.webp` e `public/pipoca.webp`. As versões de 384 e 768 px dos cartazes atendem a diferentes densidades de tela.
+De onde vem cada imagem do projeto e como refazer.
 
-As vistas C3, F6 e J10 em `public/` são capturas da sala 3D do Cinez com o filme Horizonte de Vidro. Os filmes reais usam as imagens fornecidas pelo TMDB.
+| Arquivo | O que é | Como refazer |
+|---|---|---|
+| `public/favicon.*`, `icon-*.png` e `apple-touch-icon.png` | Ícones da aba e do app | `pnpm icons` |
+| `public/og.jpg` | Imagem que aparece ao compartilhar o link | `pnpm captures social` |
+| `public/vista-*.webp` | A tela vista de seis poltronas, na página inicial | `pnpm captures views` |
+| `docs/assets/01-inicio.webp` a `06-ingresso.webp` | Telas do README | `pnpm captures desktop` |
+| `docs/assets/celular.webp` | Telas do README no celular | `pnpm captures phone` |
+| `docs/assets/demo.webp` | Gravação da compra inteira | Grave a tela do site |
+| `docs/assets/cinez-banner.svg` e `cinez-icon.svg` | Capa e ícone animados do README | Edite o próprio SVG |
+| `public/cartazes`, `public/cenas` e `public/pipoca.webp` | Filmes fictícios e foto da bomboniere | Os prompts estão abaixo |
 
-## Prompts de geração
+`pnpm captures`, sem mais nada, refaz todas as fotos. Ele sobe o site sozinho, usa a sala de demonstração com a data fixa e precisa do Google Chrome. A assinatura das imagens é a constante `SIGNATURE`, em `scripts/captures.mjs`.
+
+## Marca
+
+O C do logo é uma poltrona de cinema vista de cima: encosto e braços formam a letra, e o assento fica dentro dela. Os traçados estão em `src/lib/mark.ts`, e as letras do nome em `src/components/Brand.tsx`. Depois de mudar o desenho, rode `pnpm icons`.
+
+| Cor | Onde aparece |
+|---|---|
+| `#dc2a13` | Poltrona livre, botões principais e fundo do ícone |
+| `#ffeb9c` | Luz do projetor: a sua poltrona e o que está escolhido |
+| `#0f0d10` | Sala com a luz apagada |
+| `#e2e6e8` | Luz acesa: programação, bomboniere e pagamento |
+| `#ffffff` | Papel do ingresso |
+
+As letras são Special Gothic, no texto, e Special Gothic Condensed One, nos títulos e horários. As duas têm licença SIL Open Font.
+
+## Cartazes e bomboniere
+
+Os seis cartazes e a foto da pipoca foram criados por uma ferramenta de geração de imagens, com os prompts abaixo. Cada cartaz tem uma versão de 384 px e outra de 768 px de largura. Os filmes reais usam as imagens do Ingresso.com e do TMDB.
 
 ### horizonte-de-vidro.webp
 
@@ -30,17 +57,13 @@ Create a single outstanding theatrical movie poster for a fictional Brazilian fi
 
 Create a single outstanding theatrical movie poster for a fictional Brazilian film, full bleed, vertical 2:3 aspect ratio. Premium art-directed key art like a real major theatrical release. Strong silhouette, rich color grading, huge beautiful custom title centered in the lower quarter with safe margins, legible even at thumbnail size. Flat edge to edge poster file, no frame, no mockup. Do not include any other text, credits or logos beyond the exact title and one small line requested. For a big fantasy adventure film, magical realistic painterly detail. A young adult brother and sister in dark Edwardian clothing, one with goggles on his forehead, holding a bright pocket watch, dramatically lit by golden glow. Huge intricate golden clock dial behind their heads, a fantasy European clockwork city with a clocktower beneath, faded parchment light, dark petrol blue and brass gold. Exact title "OS RELOJOEIROS" ornate dimensional vintage metallic serif letterforms. Small director credit at bottom "UM FILME DE SOFIA ANDRADE".
 
-### sala.webp
-
-A single wide, symmetrical, straight on cinematic photograph of a dark luxurious and intimate old movie theatre, atmospheric black background plate for website, panoramic 2:1 composition. On the extremely far left and right edges ONLY there are tall heavy velvet folds of rich oxblood red curtains, gathered back, falling from above frame down to floor. Rich amber sidelighting glancing on the folds. A few dim tiny golden floating dust motes catching the projection light. The entire middle 75 percent is EMPTY very dark warm near-black subtly hazy negative space, seamlessly fading to deep black at top. At the bottom 14% of the frame only, the backs of a few rows of very dark red upholstered cinema seats seen from behind, almost silhouettes, catching warm highlights along their tops. Cozy and classy. No people, NO screen, no film, no letters, no typography, no lights in center, no logos, no interface, no arch or valance along top. Photoreal, with subtle 35mm texture, premium theatrical photography.
-
 ### pipoca.webp
 
 A delicious close-up advertising photograph for a Brazilian boutique movie theater, landscape 3:2. A striped burgundy and ivory cardboard popcorn bucket heaped with buttery golden popcorn and a deep red paper cup of iced cola with striped straw in the cupholder of a plush deep crimson velvet cinema chair, a few loose popped kernels on the armrest. The red seats of a cozy empty movie theater and tiny amber aisle lights are out of focus in the background. Soft cinematic warm sidelight from a projection screen, rich dark shadows and golden bokeh, super crisp detailed texture, appetizing. Hero product in center, absolutely no writing or logos, no people, no interface.
 
 ## Cenas panorâmicas
 
-As seis imagens em `public/cenas/` foram criadas com ImageGen para a projeção e para a ficha de cada filme do catálogo fictício. Os arquivos `public/vista-*.webp` são capturas da sala 3D do Cinez.
+As seis imagens de `public/cenas` aparecem na tela do cinema e na ficha de cada filme fictício. Foram criadas da mesma forma.
 
 ### horizonte-de-vidro.webp
 

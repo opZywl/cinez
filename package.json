@@ -16,7 +16,7 @@
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "engines": {
-    "node": ">=20"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
     "dev": "vite",
@@ -27,8 +27,8 @@
     "test:e2e": "playwright test --grep-invert @real",
     "test:real": "playwright test --grep @real",
     "typecheck": "tsc -b && tsc -p tsconfig.tests.json",
-    "optimize:images": "node scripts/to-webp.mjs",
-    "icons": "node scripts/icons.mjs"
+    "icons": "node scripts/icons.mjs",
+    "captures": "node scripts/captures.mjs"
   },
   "dependencies": {
     "@fontsource-variable/special-gothic": "^5.3.1",
