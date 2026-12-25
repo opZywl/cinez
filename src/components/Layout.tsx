@@ -22,6 +22,11 @@ function Nav() {
   const [active, setActive] = useState('')
   const [open, setOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (open) menu.current?.querySelector('a')?.focus()
+  }, [open])
 
   useEffect(() => {
     const update = () => {
@@ -56,6 +61,7 @@ function Nav() {
           <Logo className="text-[1.75rem] sm:text-[2.05rem]" />
         </Link>
         <div
+          ref={menu}
           id="menu"
           className={`max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:flex-col max-lg:bg-ink max-lg:px-(--side) max-lg:pt-3 max-lg:pb-8 max-lg:shadow-[0_30px_40px_-10px_rgb(0_0_0/.6)] lg:flex lg:gap-8 ${open ? 'flex' : 'max-lg:hidden'}`}
         >
@@ -137,10 +143,19 @@ function Footer() {
 }
 
 export function RootLayout() {
+  const { hash, key } = useLocation()
+
   useEffect(() => {
     const booking = useBooking.getState()
     if (booking.bookingCode) booking.reset()
   }, [])
+
+  useEffect(() => {
+    const section = hash && document.getElementById(hash.slice(1))
+    if (!section) return
+    section.setAttribute('tabindex', '-1')
+    section.focus({ preventScroll: true })
+  }, [hash, key])
 
   return (
     <>

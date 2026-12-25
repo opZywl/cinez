@@ -33,6 +33,7 @@ export function Schedule({ program, onSelect }: { program: Program; onSelect: (s
   const lineup = visible
     .filter((film) => (filters.length ? next : all).some((s) => s.filmId === film.id))
     .map((film) => ({ film, times: next.filter((s) => s.filmId === film.id) }))
+  const timed = next.filter((s) => ids.has(s.filmId))
   const premiereHits = query.trim().length >= 2 ? matchFilm(program.premieres, query).filter((film) => !ids.has(film.id)) : []
   const offered = offeredFilters(all.filter((s) => !isPast(s.date, s.time)))
 
@@ -47,6 +48,8 @@ export function Schedule({ program, onSelect }: { program: Program; onSelect: (s
       </Notice>
     )
   } else if (!day) notice = <Notice><p className="headline text-4xl">Nenhuma sessão programada no {cinema.name} por enquanto.</p></Notice>
+  else if (!lineup.length) notice = <Notice><p className="headline text-4xl">Nenhuma sessão com essa busca.</p></Notice>
+  else if (byTime && !timed.length) notice = <Notice><p className="headline text-4xl">As sessões deste dia acabaram.</p></Notice>
 
   return (
     <Section id="em-cartaz" className="scroll-mt-16 pt-16 pb-20 sm:pt-24 sm:pb-28">
@@ -89,9 +92,8 @@ export function Schedule({ program, onSelect }: { program: Program; onSelect: (s
           ))}
         </div>
       )}
-      {notice ?? (byTime ? (
-        <TimeTable sessions={next.filter((s) => ids.has(s.filmId))} films={visible} />
-      ) : (
+      <div role="status">{notice}</div>
+      {!notice && (byTime ? <TimeTable sessions={timed} films={visible} /> : (
         <div className="mt-10 grid gap-x-12 gap-y-12 lg:grid-cols-2 2xl:grid-cols-3">
           {lineup.map(({ film, times }) => (
             <article key={film.id} className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] grid-rows-[auto_1fr] items-start gap-x-4 sm:grid-cols-[12.5rem_minmax(0,1fr)] sm:gap-x-6">
@@ -117,7 +119,6 @@ export function Schedule({ program, onSelect }: { program: Program; onSelect: (s
               </div>
             </article>
           ))}
-          {!lineup.length && <Notice className="col-span-full"><p className="headline text-4xl">Nenhuma sessão com essa busca.</p></Notice>}
         </div>
       ))}
     </Section>
@@ -154,7 +155,6 @@ function Heading({ program: { cinema, cinemas } }: { program: Program }) {
 
 function TimeTable({ sessions, films }: { sessions: Session[]; films: Film[] }) {
   const byId = new Map(films.map((film) => [film.id, film]))
-  if (!sessions.length) return <Notice><p className="headline text-4xl">As sessões deste dia acabaram.</p></Notice>
   return (
     <ul className="mt-8 grid gap-x-12 lg:grid-cols-2 2xl:grid-cols-3">
       {sessions.map((s) => {
@@ -182,13 +182,13 @@ function TimeTable({ sessions, films }: { sessions: Session[]; films: Film[] }) 
   )
 }
 
-function Notice({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div role="status" className={`mt-10 flex max-w-3xl flex-col items-start gap-4 border-t-2 border-fg pt-8 ${className}`}>{children}</div>
+function Notice({ children }: { children: ReactNode }) {
+  return <div className="mt-10 flex max-w-3xl flex-col items-start gap-4 border-t-2 border-fg pt-8">{children}</div>
 }
 
 function Skeleton({ label }: { label: string }) {
   return (
-    <div role="status" className="mt-12 grid gap-x-12 gap-y-12 lg:grid-cols-2">
+    <div className="mt-12 grid gap-x-12 gap-y-12 lg:grid-cols-2">
       <span className="sr-only">{label}</span>
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="grid animate-pulse grid-cols-[7rem_1fr] gap-x-4 sm:grid-cols-[12.5rem_1fr] sm:gap-x-6" aria-hidden>

@@ -44,7 +44,7 @@ export function TicketActions({ ticket }: { ticket: SavedTicket }) {
       <Button variant="quiet" size="sm" onClick={share}><Share2 size={16} />Compartilhar</Button>
       <Button variant="quiet" size="sm" onClick={pin}><Bell size={16} />Tela de bloqueio</Button>
       {pathname !== card && <ButtonLink to={card} variant="quiet" size="sm"><TicketIcon size={17} />Abrir ingresso</ButtonLink>}
-      {feedback && <p role="status" className="col-span-full w-full pt-1 font-medium">{feedback}</p>}
+      <p role="status" className={feedback ? 'col-span-full w-full pt-1 font-medium' : 'sr-only'}>{feedback}</p>
       {manual && <textarea className="field col-span-full mt-1 h-auto py-3" readOnly rows={4} aria-label="Copiar dados da sessão" value={text} onFocus={(e) => e.target.select()} />}
     </div>
   )

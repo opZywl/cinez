@@ -284,6 +284,11 @@ export default function SeatsPage() {
   const timeChanged = !!liveSession && liveSession.time !== session.time
   const sessionGone = !!liveSession?.soldOut
   const soldOut = sessionGone || (!!room && room.free === 0 && !seats.length)
+  const change = [
+    sessionGone && 'Esta sessão esgotou.',
+    roomChanged && `A sala agora é ${liveSession.room}.`,
+    timeChanged && `O horário agora é ${liveSession.time}.`,
+  ].filter(Boolean).join(' ')
   return (
     <div data-light="off" className="flex h-dvh min-h-[570px] flex-col bg-[#0b090c]! [&>header]:bg-transparent!">
       <CheckoutHeader step="assentos" sessionId={session.id} steps={checkoutSteps(session)} />
@@ -306,20 +311,16 @@ export default function SeatsPage() {
               </button>
             ))}
           </div>
-          {(sessionGone || roomChanged || timeChanged) && (
-            <p role="status" className="col-span-full font-semibold text-accent">
-              {sessionGone && 'Esta sessão esgotou. '}
-              {roomChanged && `A sala agora é ${liveSession.room}. `}
-              {timeChanged && `O horário agora é ${liveSession.time}.`}
-            </p>
-          )}
+          <p role="status" className={change ? 'col-span-full font-semibold text-accent' : 'sr-only'}>{change}</p>
         </div>
 
         <section aria-label="Sala" className="relative min-h-0 flex-1 overflow-hidden">
           {stage}
           {real && room && !focus && query.data && <LiveBadge failed={query.isRefetchError} updatedAt={Date.parse(query.data.updatedAt)} />}
           {room && !soldOut && !focus && <div className="absolute bottom-3 left-3 sm:left-8"><BestSeats room={room} disabled={checking} /></div>}
-          {toast && <p role="status" className="enter absolute top-16 left-1/2 z-20 w-max max-w-[92%] -translate-x-1/2 rounded-control bg-white px-5 py-3 text-center font-semibold text-carbon">{toast.text}</p>}
+          <div role="status" className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center px-4">
+            {toast && <p className="enter rounded-control bg-white px-5 py-3 text-center font-semibold text-carbon">{toast.text}</p>}
+          </div>
         </section>
 
         <div className="relative z-10 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-6">

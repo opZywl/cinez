@@ -113,6 +113,9 @@
     outline-offset: 3px;
     border-radius: 4px;
   }
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
 }
 
 @utility headline {
@@ -391,6 +394,11 @@
   .paper-stub {
     background: var(--color-seat);
     color: #fff;
+    border-radius: 8px;
+  }
+  .paper-stub:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -11px;
     border-radius: 8px;
   }
 
