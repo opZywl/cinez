@@ -7,6 +7,7 @@ import { filmFacts } from '../lib/filmFacts'
 import { brl, dayLabel, formatDateLong, isPast } from '../lib/format'
 import { useCinemaStore } from '../store/cinema'
 import { Auditorium, ChairShape, EmptyChair, Leader } from './Auditorium'
+import { MotifArt } from './Poster'
 import { RatingBadge } from './RatingBadge'
 import { Trailer } from './Trailer'
 import { Button } from './ui'
@@ -28,7 +29,7 @@ export function Projection({ program, film: only, onSelect }: { program: Program
   const films = only ? [only] : program.films.slice(0, 12)
   const [index, setIndex] = useState(0)
   const [watching, setWatching] = useState(false)
-  const touch = useRef<number>(undefined)
+  const touch = useRef<[number, number]>(undefined)
   const count = films.length
   const current = count ? wrap(index, count) : 0
   const film = films[current]
@@ -50,12 +51,15 @@ export function Projection({ program, film: only, onSelect }: { program: Program
     setIndex(wrap(current + delta, count))
   }
   const show = nextShow(program, film)
+  const soldOut = !show && program.days.some((day) => program.sessionsOn(day).some((s) => s.filmId === film.id && s.soldOut))
+  const still = stillOf(film) ?? film.poster
   const place = cinema.id === DEMO_CINEMA.id ? 'na sala de demonstração' : `no ${cinema.name}`
 
   return (
     <Auditorium
-      still={stillOf(film) ?? film.poster}
+      still={still}
       focus={film.focus}
+      glow={film.palette[1]}
       aria-label={only ? film.title : 'Filmes em destaque'}
       aria-roledescription={only ? undefined : 'carrossel'}
       onKeyDown={(event) => {
@@ -64,17 +68,21 @@ export function Projection({ program, film: only, onSelect }: { program: Program
         move(event.key === 'ArrowLeft' ? -1 : 1)
       }}
       onTouchStart={(event) => {
-        const target = event.target as Element
-        touch.current = target.closest('.chair-row') ? undefined : event.touches[0].clientX
+        const { clientX, clientY } = event.touches[0]
+        const own = event.touches.length > 1 || (event.target as Element).closest('.chair-row')
+        touch.current = own ? undefined : [clientX, clientY]
       }}
       onTouchEnd={(event) => {
-        if (touch.current === undefined || count < 2) return
-        const delta = touch.current - event.changedTouches[0].clientX
+        const start = touch.current
         touch.current = undefined
-        if (Math.abs(delta) > 48) move(Math.sign(delta))
+        if (!start || count < 2) return
+        const { clientX, clientY } = event.changedTouches[0]
+        const across = start[0] - clientX
+        if (Math.abs(across) > Math.max(48, 2 * Math.abs(start[1] - clientY))) move(Math.sign(across))
       }}
       screen={watching && film.trailer ? <Trailer film={film} className="absolute inset-0 size-full" /> : (
         <>
+          {!still && <MotifArt wide motif={film.motif ?? 'orb'} palette={film.palette} className="absolute inset-0 size-full" />}
           <div className="projection-scrim" />
           <span key={film.id} className="cue" aria-hidden />
         </>
@@ -107,7 +115,7 @@ export function Projection({ program, film: only, onSelect }: { program: Program
         </div>
       )}
       <p className="projection-day font-medium">
-        {show ? <>{dayName(show.day)} {place}</> : <>Sem sessões {place}</>}
+        {show ? dayName(show.day) : soldOut ? 'Sessões esgotadas' : 'Sem sessões'} {place}
       </p>
     </Auditorium>
   )

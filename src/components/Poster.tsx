@@ -115,6 +115,8 @@ function sources(src?: string) {
   if (src?.includes('/cartazes/')) return `${src.replace('.webp', '-384.webp')} 384w, ${src} 768w`
 }
 
+const lettering = (title: string) => (title.length <= 16 ? 17 : title.length <= 32 ? 13.5 : title.length <= 56 ? 10.5 : 8.2)
+
 export function Poster({ film, className = '', bare = false, priority = false, sizes = '200px' }: PosterProps) {
   const [failed, setFailed] = useState<string[]>([])
   const { poster } = film
@@ -122,7 +124,7 @@ export function Poster({ film, className = '', bare = false, priority = false, s
     ? poster.replace('/tmdb-img/', 'https://image.tmdb.org/')
     : poster
   return (
-    <div className={`relative aspect-[2/3] overflow-hidden rounded-[4px] bg-raised ${className}`}>
+    <div className={`@container relative aspect-[2/3] overflow-hidden rounded-[4px] bg-raised ${className}`}>
       {src && !failed.includes(src) ? (
         <img
           src={src}
@@ -141,7 +143,7 @@ export function Poster({ film, className = '', bare = false, priority = false, s
       ) : (
         <>
           <MotifArt motif={film.motif ?? 'orb'} palette={film.palette} className="absolute inset-0 h-full w-full" />
-          <p className="headline absolute inset-x-[8%] bottom-[7%] text-[clamp(1.4rem,2.4vw,2.6rem)] text-white uppercase">{film.title}</p>
+          <p className="headline absolute inset-x-[8%] bottom-[7%] text-white uppercase" style={{ fontSize: `${lettering(film.title)}cqw` }}>{film.title}</p>
         </>
       )}
       {!bare && film.rating && <RatingBadge rating={film.rating} className="absolute top-2.5 right-2.5" />}

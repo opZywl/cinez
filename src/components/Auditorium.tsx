@@ -1,34 +1,42 @@
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import './auditorium.css'
 
-function Frames({ src, focus }: { src?: string; focus?: string }) {
-  const [stack, setStack] = useState<string[]>(src ? [src] : [])
-  const [ready, setReady] = useState<string>()
-  if (src && stack.at(-1) !== src) setStack([...stack.slice(-1), src])
-  return stack.map((item) => (
+interface Frame {
+  id: number
+  src?: string
+}
+
+function Frames({ src, focus, blank = '#050406' }: { src?: string; focus?: string; blank?: string }) {
+  const [stack, setStack] = useState<Frame[]>([{ id: 0, src }])
+  const [loaded, setLoaded] = useState(-1)
+  const shown = (frame: Frame) => !frame.src || frame.id <= loaded
+  const top = stack[stack.length - 1]
+  if (src !== top.src) setStack([...stack.filter(shown).slice(-1), { id: top.id + 1, src }])
+  return stack.map((frame) => frame.src ? (
     <img
-      key={item}
-      src={item}
+      key={frame.id}
+      src={frame.src}
       alt=""
       draggable={false}
       fetchPriority="high"
-      data-ready={ready === item || item !== stack.at(-1) || undefined}
-      onLoad={() => setReady(item)}
+      data-ready={shown(frame) || undefined}
+      onLoad={() => setLoaded((last) => Math.max(last, frame.id))}
       style={{ objectPosition: focus }}
       className="auditorium-frame"
     />
-  ))
+  ) : <span key={frame.id} data-ready className="auditorium-frame" style={{ background: blank }} />)
 }
 
 interface Props extends Omit<ComponentProps<'section'>, 'children'> {
   still?: string
   focus?: string
+  glow?: string
   screen?: ReactNode
   rows?: ReactNode
   children?: ReactNode
 }
 
-export function Auditorium({ still, focus, screen, rows, children, className = '', ...rest }: Props) {
+export function Auditorium({ still, focus, glow, screen, rows, children, className = '', ...rest }: Props) {
   return (
     <section data-light="off" className={`auditorium ${className}`} {...rest}>
       <svg width="0" height="0" className="absolute" aria-hidden>
@@ -47,7 +55,7 @@ export function Auditorium({ still, focus, screen, rows, children, className = '
           </symbol>
         </defs>
       </svg>
-      <div className="auditorium-light" aria-hidden><Frames src={still} focus={focus} /></div>
+      <div className="auditorium-light" aria-hidden><Frames src={still} focus={focus} blank={glow} /></div>
       <div className="auditorium-shade" aria-hidden />
       <div className="auditorium-wall" aria-hidden />
       <div className="auditorium-wall" aria-hidden />
