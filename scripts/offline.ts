@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Plugin } from 'vite'
 
+const PAGES = ['MyTickets', 'TicketPage']
 const STATIC = ['manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png']
 
 export const offlineTickets: Plugin = {
@@ -17,7 +18,7 @@ export const offlineTickets: Plugin = {
       if (chunk?.type === 'chunk') chunk.imports.forEach(collect)
     }
     for (const file of Object.values(bundle)) {
-      if (file.type === 'chunk' && (file.isEntry || file.name === 'MyTickets')) collect(file.fileName)
+      if (file.type === 'chunk' && (file.isEntry || PAGES.includes(file.name))) collect(file.fileName)
       if (/\.(css|woff2)$/.test(file.fileName)) paths.add(file.fileName)
     }
     const template = readFileSync('scripts/tickets-sw.js', 'utf8')
