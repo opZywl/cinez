@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="288" height="288" role="img" aria-label="Cinez mark: a letter C that is also a theater seat seen from above, with a cushion that opens and lights up">
+<title>Cinez</title>
+<style>.c{animation:c 6s cubic-bezier(.3,.9,.3,1) infinite;transform-origin:24px 32px}.f{animation:f 6s cubic-bezier(.3,.9,.3,1) infinite;transform-origin:32px 32px}
+@keyframes c{0%,52%{transform:none;fill:#ffeb9c}58%{transform:none;fill:#9d1a09}66%,74%{transform:scaleX(.16);fill:#9d1a09}82%{transform:scaleX(1.06);fill:#9d1a09}86%{transform:none;fill:#9d1a09}91%,100%{transform:none;fill:#ffeb9c}}
+@keyframes f{0%,60%,88%,100%{transform:none}66%,74%{transform:translateX(3px)}82%{transform:translateX(-.8px)}}
+@media(prefers-reduced-motion:reduce){.c,.f{animation:none}}</style>
+<rect width="64" height="64" rx="15" fill="#dc2a13"/>
+<g transform="translate(5.714 5.714) scale(0.8214)"><g class="f"><path fill="#fff" d="M54.5 4H27A23 23 0 0 0 4 27v10a23 23 0 0 0 23 23h27.5a5.5 5.5 0 0 0 0-11H30a11 11 0 0 1-11-11V26a11 11 0 0 1 11-11h24.5a5.5 5.5 0 0 0 0-11Z"/><path class="c" fill="#ffeb9c" d="M29 20h22a10 10 0 0 1 10 10v4a10 10 0 0 1-10 10H29a5 5 0 0 1-5-5V25a5 5 0 0 1 5-5Z"/></g></g>
+</svg>
